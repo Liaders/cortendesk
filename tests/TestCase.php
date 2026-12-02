@@ -34,6 +34,9 @@ abstract class TestCase extends BaseTestCase
     protected function setUpTraits()
     {
         $connection = config('database.default');
+        if (config("database.connections.{$connection}.url")) {
+            throw new RuntimeException('An explicit database URL is forbidden during tests.');
+        }
         $database = (string) config("database.connections.{$connection}.database");
 
         if (! ($connection === 'sqlite' && $database === ':memory:') && (! in_array($connection, ['mysql', 'mariadb'], true) || ! str_ends_with($database, '_test'))) {

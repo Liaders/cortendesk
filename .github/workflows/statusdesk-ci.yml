@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [codex/statusdesk-main]
   workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Save the tested image for an isolated upgrade rehearsal
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       revision:
@@ -100,6 +105,17 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Start an isolated server and verify the report
         run: bash scripts/statusdesk/smoke-container.sh statusdesk-console:test
+
+      - name: Save tested rehearsal image
+        if: github.event_name == 'workflow_dispatch' && inputs.rehearsal
+        run: docker save statusdesk-console:test | gzip -1 > "${RUNNER_TEMP}/statusdesk-image.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch' && inputs.rehearsal
+        with:
+          name: rehearsal-image
+          path: ${{ runner.temp }}/statusdesk-image.tar.gz
+          retention-days: 1
+          compression-level: 0
 
   publish:
     if: github.repository == 'Liaders/cortendesk' && github.event_name == 'push' && github.ref == 'refs/heads/codex/statusdesk-main'
