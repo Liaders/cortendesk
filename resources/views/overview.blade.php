@@ -124,7 +124,7 @@
                         <ul class="rd-pathlist">
                             @foreach ($pathMix as $key => $count)
                                 <li class="{{ $pathTones[$key] }}">
-                                    <a href="{{ route('logs.connections', ['path' => $key]) }}" class="rd-pathlist-row">
+                                    <a href="{{ route('logs.connections', ['path' => $key, 'dateFrom' => $pathFrom]) }}" class="rd-pathlist-row">
                                         <span class="rd-avatar rd-avatar-lg"><i class="{{ $pathIcons[$key] }}"></i></span>
                                         <span class="rd-pathlist-body">
                                             <span class="rd-barlist-head">
@@ -153,12 +153,12 @@
     @endphp
     <div class="row rd-row-equal">
         @if ($hasAudit)
-        <div class="{{ $hasAlerts ? 'col-xl-5' : 'col-xl-7' }}">
+        <div class="{{ $hasAlerts ? 'col-xl-6' : 'col-xl-7' }}">
             @livewire(App\Livewire\ActiveSessions::class)
         </div>
         @endif
 
-        <div class="{{ ! $hasAudit ? 'col-12' : ($hasAlerts ? 'col-xl-4' : 'col-xl-5') }}">
+        <div class="{{ ! $hasAudit ? 'col-12' : ($hasAlerts ? 'col-xl-3' : 'col-xl-5') }}">
             @php
                 $versionTotal = array_sum($versionCounts['values']);
                 $versionMax = $versionCounts['values'] ? max($versionCounts['values']) : 0;

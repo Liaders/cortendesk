@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/marcpope/cortendesk.git",
   "branch": "main",
-  "commit": "6fb03478b009f80524b286c26eeaa67297bada7c",
-  "version": "1.23.0",
+  "commit": "31ceaed262a74d61c984f8c1dd7460c59f072361",
+  "version": "1.23.2",
   "maintained_branch": "codex/statusdesk-main"
 }

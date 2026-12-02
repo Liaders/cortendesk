@@ -1,6 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Foundation\Testing\TestCase;
+use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class)->in('Feature');

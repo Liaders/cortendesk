@@ -5,7 +5,7 @@
      @pointerdown="pointerWithin = true" @pointerup.window="pointerWithin = false" @pointercancel.window="pointerWithin = false"
      @focusout="if (!pointerWithin && !$el.contains($event.relatedTarget)) close()">
     <label class="form-label" :for="$id('group-input')">{{ __('organizations.primary') }}</label>
-    <input type="text" class="form-select" autocomplete="off" role="combobox"
+    <input type="text" class="form-select @error('formGroupId') is-invalid @enderror" autocomplete="off" role="combobox"
            :id="$id('group-input')" :value="open ? query : label"
            :placeholder="open ? @js(__('devices.search_group')) : ''"
            :aria-expanded="open" :aria-controls="$id('group-list')" aria-autocomplete="list"
@@ -33,3 +33,4 @@
         <div x-show="matches.length === 0 && !loadingResults && !remoteFailed" class="text-muted small px-3 py-2" role="status">{{ __('devices.no_matching_groups') }}</div>
     </div>
 </div>
+@error('formGroupId') <div class="text-danger small">{{ $message }}</div> @enderror

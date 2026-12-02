@@ -111,7 +111,7 @@ return [
     'let_these_devices_start_sessions' => 'Ezek az eszközök újra indíthassanak munkameneteket',
     'memory' => 'Memória',
     'move' => 'Áthelyezés',
-    'move_count_device_to_group' => ':count eszköz áthelyezése egy szervezetbe',
+    'move_count_device_to_group' => ':count eszköz áthelyezése egy szervezetbe|:count eszköz áthelyezése egy szervezetbe',
     'move_to_group' => 'Szervezet módosítása…',
     'new_devices_held_by_deployment' => 'A telepítési kapu által visszatartott új eszközök. Jóváhagyással láthatóvá válnak, elutasítással törlődnek.',
     'no_alarms_recorded' => 'Nincs rögzített riasztás.',

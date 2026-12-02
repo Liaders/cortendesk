@@ -118,7 +118,33 @@ class LangCheck extends Command
             }
         }
 
-        return false;
+        // StatusDesk import outcomes and report/security labels are resolved dynamically.
+        // Retain legacy labels used by older distribution views as compatibility keys.
+        return in_array($key, [
+            'devices.search_id_alias_hostname_user',
+            'organization_import.columns',
+            'organization_import.name_invalid',
+            'organization_import.duplicate_conflict',
+            'organization_import.ambiguous',
+            'organization_import.inn_conflict',
+            'organization_import.rename_review',
+            'organization_import.duplicate',
+            'organization_import.unchanged',
+            'organization_import.action_create',
+            'organization_import.action_update',
+            'organization_import.action_skip',
+            'organization_import.action_error',
+            'report.all_user',
+            'report.all_user_group',
+            'report.all_device',
+            'report.all',
+            'roles.role_opens_console_sections_for',
+            'security.active',
+            'security.error',
+            'security.unban',
+            'work_groups.additional',
+            'work_groups.device_help',
+        ], true);
     }
 
     /**
