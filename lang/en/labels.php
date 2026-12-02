@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Access blocked',
+    'audit_action_access_unblock' => 'Access unblocked',
+    'audit_area_server_access' => 'Server access',
+
     'alarm_type_0' => 'IP whitelist block',
     'alarm_type_1' => 'Many failed attempts (>30)',
     'alarm_type_10' => 'ID whitelist block',

@@ -2,10 +2,10 @@
 
 namespace App\Livewire;
 
-use App\Support\Label;
 use App\Livewire\Concerns\AuthorizesConsole;
 use App\Models\ConsoleAudit;
 use App\Support\Csv;
+use App\Support\Label;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -26,6 +26,8 @@ class ConsoleAuditList extends Component
      * @var array<string, string>
      */
     public const ACTIONS = [
+        'access.block' => 'Access blocked',
+        'access.unblock' => 'Access unblocked',
         'account.update' => 'Profile updated',
         'account.password' => 'Password changed',
         'address-book.create' => 'Address book created',
@@ -115,6 +117,7 @@ class ConsoleAuditList extends Component
 
     /** Dropdown group per action prefix, in display order. */
     public const AREAS = [
+        'access' => 'Server access',
         'user' => 'Users',
         'account' => 'Own account',
         'device' => 'Devices',

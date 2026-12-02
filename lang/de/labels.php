@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Zugriff gesperrt',
+    'audit_action_access_unblock' => 'Zugriff entsperrt',
+    'audit_area_server_access' => 'Serverzugriff',
+
     'alarm_type_0' => 'IP-Whitelist-Sperre',
     'alarm_type_1' => 'Viele fehlgeschlagene Versuche (>30)',
     'alarm_type_10' => 'ID-Whitelist-Sperre',

@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => '访问已阻止',
+    'audit_action_access_unblock' => '访问已解除阻止',
+    'audit_area_server_access' => '服务器访问',
+
     'alarm_type_0' => 'IP 白名单拦截',
     'alarm_type_1' => '多次尝试失败（>30）',
     'alarm_type_10' => 'ID 白名单拦截',

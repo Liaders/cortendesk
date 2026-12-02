@@ -66,6 +66,7 @@ jobs:
       - run: composer install --prefer-dist --no-interaction --no-progress
       - run: composer validate --no-check-publish
       - run: composer audit --locked --no-interaction
+      - run: cp .env.example .env
       - run: php vendor/bin/pest
       - run: node --test tests/*-picker.test.cjs
       - name: Check maintained PHP formatting

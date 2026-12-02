@@ -33,7 +33,7 @@
                                 <div class="mb-3">
                                     <label class="form-label">{{ __('groups.device_group_access') }}</label>
                                     <p class="text-muted fs-13 mb-2">{{ __('groups.every_member_of_this_user') }}</p>
-                                    <input type="search" class="form-control mb-2" aria-label="{{ __('organization_import.search') }}" placeholder="{{ __('organization_import.search') }}" wire:model.live.debounce.350ms="grantSearch">
+                                    <input type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" class="form-control mb-2" aria-label="{{ __('organization_import.search') }}" placeholder="{{ \App\Support\SearchHint::placeholder(__('organization_import.search')) }}" wire:model.live.debounce.350ms="grantSearch">
                                     <p class="text-muted fs-13">{{ __('organization_import.first_results') }}</p>
                                     @forelse ($grantableDeviceGroups as $dg)
                                         <div class="form-check">

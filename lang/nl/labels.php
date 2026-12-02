@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Toegang geblokkeerd',
+    'audit_action_access_unblock' => 'Toegang gedeblokkeerd',
+    'audit_area_server_access' => 'Servertoegang',
+
     'alarm_type_0' => 'Blokkering door IP-witte lijst',
     'alarm_type_1' => 'Veel mislukte pogingen (>30)',
     'alarm_type_10' => 'Blokkering door ID-witte lijst',

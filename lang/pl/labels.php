@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Dostęp zablokowany',
+    'audit_action_access_unblock' => 'Dostęp odblokowany',
+    'audit_area_server_access' => 'Dostęp do serwera',
+
     'alarm_type_0' => 'Blokada przez białą listę IP',
     'alarm_type_1' => 'Wiele nieudanych prób (>30)',
     'alarm_type_10' => 'Blokada przez białą listę ID',

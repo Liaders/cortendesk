@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Acesso bloqueado',
+    'audit_action_access_unblock' => 'Acesso desbloqueado',
+    'audit_area_server_access' => 'Acesso ao servidor',
+
     'alarm_type_0' => 'Bloqueio pela lista de IPs permitidos',
     'alarm_type_1' => 'Muitas tentativas com falha (>30)',
     'alarm_type_10' => 'Bloqueio pela lista de IDs permitidos',

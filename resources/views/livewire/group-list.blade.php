@@ -48,7 +48,7 @@
             </div>
 
             <div class="row g-2 px-3 pb-3">
-                <div class="col-md-8"><label class="visually-hidden" for="organization-search">{{ $tab === 'devices' ? __('organization_import.search') : __('organization_import.search_name') }}</label><input id="organization-search" type="search" maxlength="255" class="form-control" placeholder="{{ $tab === 'devices' ? __('organization_import.search') : __('organization_import.search_name') }}" wire:model.live.debounce.350ms="search"></div>
+                <div class="col-md-8"><label class="visually-hidden" for="organization-search">{{ $tab === 'devices' ? __('organization_import.search') : __('organization_import.search_name') }}</label><input id="organization-search" type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" maxlength="255" class="form-control" placeholder="{{ \App\Support\SearchHint::placeholder($tab === 'devices' ? __('organization_import.search') : __('organization_import.search_name')) }}" wire:model.live.debounce.350ms="search"></div>
                 <div class="col-md-4"><label class="visually-hidden" for="organization-per-page">{{ __('organization_import.per_page') }}</label><select id="organization-per-page" class="form-select" wire:model.live="perPage">@foreach ([25,50,100] as $size)<option value="{{ $size }}">{{ __('organization_import.page_size', ['count' => $size]) }}</option>@endforeach</select></div>
             </div>
 

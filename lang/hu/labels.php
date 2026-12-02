@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Hozzáférés letiltva',
+    'audit_action_access_unblock' => 'Hozzáférés feloldva',
+    'audit_area_server_access' => 'Szerverhozzáférés',
+
     'alarm_type_0' => 'Tiltás: IP-engedélyezési lista',
     'alarm_type_1' => 'Sok sikertelen kísérlet (>30)',
     'alarm_type_10' => 'Tiltás: azonosító-engedélyezési lista',

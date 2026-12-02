@@ -206,7 +206,7 @@ class OrganizationImport
                 } else {
                     continue;
                 }
-                ConsoleAudit::record('group.'.$row['action'], 'Imported organization '.$group->name, 'group', (string) $group->id);
+                ConsoleAudit::record($row['action'] === 'create' ? 'group.create' : 'group.update', 'Imported organization '.$group->name, 'group', (string) $group->id);
             }
             $batch->update(['applied_at' => now(), 'result' => $result, 'rows' => [], 'preview' => []]);
 

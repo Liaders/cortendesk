@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Accès bloqué',
+    'audit_action_access_unblock' => 'Accès débloqué',
+    'audit_area_server_access' => 'Accès au serveur',
+
     'alarm_type_0' => 'Blocage par liste blanche IP',
     'alarm_type_1' => 'Nombreuses tentatives échouées (>30)',
     'alarm_type_10' => 'Blocage par liste blanche d’ID',

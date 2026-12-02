@@ -2,6 +2,9 @@
 <phpunit bootstrap="vendor/autoload.php" colors="true">
     <testsuites><testsuite name="Unit"><directory>tests/Unit</directory></testsuite><testsuite name="Feature"><directory>tests/Feature</directory></testsuite></testsuites>
     <php>
+        <env name="APP_NAME" value="CortenDesk" force="true"/>
+        <env name="APP_LOCALE" value="en" force="true"/>
+        <env name="MAIL_FROM_NAME" value="CortenDesk" force="true"/>
         <ini name="memory_limit" value="512M"/>
         <env name="APP_URL" value="http://localhost" force="true"/>
         <env name="APP_ENV" value="testing" force="true"/>

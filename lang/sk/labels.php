@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'audit_action_access_block' => 'Prístup zablokovaný',
+    'audit_action_access_unblock' => 'Prístup odblokovaný',
+    'audit_area_server_access' => 'Prístup k serveru',
+
     'alarm_type_0' => 'Blokovanie podľa zoznamu povolených IP adries',
     'alarm_type_1' => 'Veľa neúspešných pokusov (>30)',
     'alarm_type_10' => 'Blokované zoznamom povolených ID',
