@@ -90,6 +90,7 @@ Route::middleware('auth:client')->group(function () {
     Route::post('/statusdesk/organizations', [ClientOrganizationsController::class, 'create'])->middleware('throttle:30,1,statusdesk-org-create');
     Route::post('/statusdesk/devices/{id}/work-groups', [ClientOrganizationsController::class, 'attach'])->middleware('throttle:60,1,statusdesk-org-attach');
     Route::put('/statusdesk/sessions/{guid}/work-group', [SessionWorkGroupController::class, 'select']);
+    Route::post('/statusdesk/sessions/{guid}/work-group/switch', [SessionWorkGroupController::class, 'switchGroup'])->middleware('throttle:60,1,statusdesk-org-switch');
     Route::get('/statusdesk/sessions/{guid}/work-group', [SessionWorkGroupController::class, 'show']);
 
     // Legacy address book (client < 1.2.6, Sciter)

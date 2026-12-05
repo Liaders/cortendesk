@@ -9,10 +9,12 @@ use App\Models\User;
 use App\Services\SessionWorkGroups;
 use App\Support\ConnectionReportPresentation;
 use App\Support\ReportWorkbook;
+use App\Support\SessionReportIntervals;
 use App\Support\SessionTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -189,7 +191,7 @@ class ConnectionReport extends Component
         unset($filters['rustdesk_id']);
         $query = $this->devices($filters);
         if ($side === 'target' && $this->workGroup !== '') {
-            $history = AuditConnection::whereNotNull('from_peer')->where('from_peer', '!=', '');
+            $history = SessionReportIntervals::query()->whereNotNull('from_peer')->where('from_peer', '!=', '');
             if ($this->workGroup === 'unassigned') {
                 $history->where('work_group_status', 'required');
                 $query->whereIn('rustdesk_id', $history->select('rustdesk_id'));
@@ -207,10 +209,8 @@ class ConnectionReport extends Component
     private function query()
     {
         [$start, $end] = $this->bounds();
-        $q = AuditConnection::query()->with(['controlledDevice.group', 'workOrganization'])->whereNotNull('from_peer')->where('from_peer', '!=', '')
-            ->whereIn('rustdesk_id', $this->devices($this->target)->select('rustdesk_id'))
-            ->where('created_at', '<', $end->setTimezone(config('app.timezone')))
-            ->where(fn ($q) => $q->whereNull('closed_at')->orWhere('closed_at', '>', $start->setTimezone(config('app.timezone'))));
+        $q = SessionReportIntervals::query($start->utc(), $end->utc())->with(['controlledDevice.group', 'workOrganization'])->whereNotNull('from_peer')->where('from_peer', '!=', '')
+            ->whereIn('rustdesk_id', $this->devices($this->target)->select('rustdesk_id'));
         if (array_filter($this->source, fn ($v) => $v !== '' && $v !== null) !== []) {
             $webIds = collect();
             if (($this->source['device_group_id'] ?? '') === '' && ($this->source['rustdesk_id'] ?? '') === '') {
@@ -270,10 +270,17 @@ class ConnectionReport extends Component
         $webUsers = $this->operatorUsers()->with('groups')->get()->keyBy('id');
         $total = $active = $count = 0;
         $intervals = $breakdown = $operators = [];
-        foreach ($sessions ?? $this->query()->lazyById(1000) as $row) {
-            $count++;
-            if (! $row->closed_at) {
-                $active++;
+        $lastId = null;
+        $seenGroups = [];
+        foreach ($sessions ?? $this->query()->orderBy('id')->orderBy('segment')->lazy(1000) as $row) {
+            $first = $lastId !== $row->id;
+            if ($first) {
+                $count++;
+                $seenGroups = [];
+                $lastId = $row->id;
+            }
+            if (! $row->session_closed_at) {
+                $active += (int) $first;
 
                 continue;
             }
@@ -282,11 +289,12 @@ class ConnectionReport extends Component
             $operator = ConnectionReportPresentation::operatorKey($row, $devices, $webUsers);
             $intervals[$operator][] = [max($start->timestamp, $row->created_at->timestamp), min($end->timestamp, $row->closed_at->timestamp)];
             $operators[$operator] ??= ['name' => ConnectionReportPresentation::operator($row, $devices, $webUsers), 'count' => 0, 'seconds' => 0];
-            $operators[$operator]['count']++;
+            $operators[$operator]['count'] += (int) $first;
             $operators[$operator]['seconds'] += $seconds;
             $key = $row->work_group_status === null ? ($devices->get($row->rustdesk_id)?->device_group_id ?? 'ungrouped') : ($row->work_group_id ?? $row->work_group_status);
             $breakdown[$key] ??= ['name' => SessionWorkGroups::label($row), 'count' => 0, 'seconds' => 0];
-            $breakdown[$key]['count']++;
+            $breakdown[$key]['count'] += (int) ! isset($seenGroups[$key]);
+            $seenGroups[$key] = true;
             $breakdown[$key]['seconds'] += $seconds;
         }
 
@@ -299,8 +307,14 @@ class ConnectionReport extends Component
 
     public function exportXlsx()
     {
-        $matchedCount = $this->query()->count();
-        $exportRows = $this->query()->orderBy('id')->limit(self::EXPORT_LIMIT)->get();
+        return DB::transaction(fn () => $this->buildWorkbook());
+    }
+
+    private function buildWorkbook()
+    {
+        $matchedCount = $this->query()->distinct()->count('id');
+        $ids = $this->query()->distinct()->orderBy('id')->limit(self::EXPORT_LIMIT)->pluck('id');
+        $exportRows = $this->query()->whereIntegerInRaw('id', $ids)->orderBy('id')->orderBy('segment')->get();
         $data = $this->reportData($exportRows);
         $text = fn ($value) => ReportWorkbook::text($value);
         $duration = fn (int $seconds) => ReportWorkbook::duration($seconds);
@@ -342,7 +356,7 @@ class ConnectionReport extends Component
             // Raw cells keep IDs as text and prevent formulas, markup or links in client data.
             $sessions[] = [$text($row->from_peer), $text(ConnectionReportPresentation::operator($row, $data['devices'], $data['webUsers'])), $text(ConnectionReportPresentation::device($data['devices']->get($row->rustdesk_id), $row->rustdesk_id)),
                 ReportWorkbook::date($row->created_at?->copy()->setTimezone(self::TIMEZONE), true), ReportWorkbook::date($row->closed_at?->copy()->setTimezone(self::TIMEZONE), true),
-                $row->closed_at ? $duration($this->seconds($row, $data['start'], $data['end'])) : null,
+                $row->session_closed_at ? $duration($this->seconds($row, $data['start'], $data['end'])) : null,
                 $text(AuditConnection::typeLabel((int) $row->conn_type)), $text($row->note), $text(SessionWorkGroups::label($row))];
         }
         $xlsx->addSheet($sessions, __('report.sheet_sessions'))->freezePanes('A2')->autoFilter('A1:I'.count($sessions))
@@ -361,7 +375,12 @@ class ConnectionReport extends Component
         $historical = AuditConnection::whereIn('id', $latest)->with('workOrganization')->get(['work_group_id', 'work_group_name'])
             ->map(fn ($row) => ['id' => $row->work_group_id, 'name' => $row->workOrganization?->name ?? $row->work_group_name]);
 
-        return $groups->concat($historical)->unique('id')->sortBy('name')->values();
+        $past = DB::table('session_work_group_history as h')
+            ->join('audit_connections as a', 'a.id', '=', 'h.audit_id')
+            ->whereIn('a.rustdesk_id', $devices->keys())->select('h.group_id as id', 'h.group_name as name')
+            ->distinct()->orderBy('name')->get()->map(fn ($row) => (array) $row);
+
+        return $groups->concat($historical)->concat($past)->unique('id')->sortBy('name')->values();
     }
 
     private function filterSummary(array $data): array
@@ -397,9 +416,14 @@ class ConnectionReport extends Component
 
     public function render()
     {
+        return DB::transaction(fn () => $this->reportView());
+    }
+
+    private function reportView()
+    {
         try {
             $data = $this->reportData();
-            $data['rows'] = $this->query()->orderByDesc('created_at')->orderByDesc('id')->paginate(25);
+            $data['rows'] = $this->query()->orderByDesc('created_at')->orderByDesc('id')->orderByDesc('segment')->paginate(25);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
             $data = [

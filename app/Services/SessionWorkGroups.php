@@ -38,7 +38,7 @@ class SessionWorkGroups
     {
         return match ($row->work_group_status) {
             'required' => __('work_groups.unassigned', [], $locale),
-            'automatic', 'selected' => $row->workOrganization?->name ?? (string) $row->work_group_name,
+            'automatic', 'selected' => $row->revision > 0 ? (string) $row->work_group_name : ($row->workOrganization?->name ?? (string) $row->work_group_name),
             'ungrouped' => __('report.ungrouped', [], $locale),
             default => $legacyFallback
                 ? ($row->controlledDevice?->group?->name ?? __('report.ungrouped', [], $locale))

@@ -101,17 +101,17 @@
     </div></div></div>
     <div class="card"><div class="card-body"><h5>{{ __('report.sheet_sessions') }}</h5><div class="table-responsive d-none d-md-block"><table class="table align-middle"><thead><tr><th>{{ __('report.from') }}</th><th>{{ __('report.to_device') }}</th><th>{{ __('work_groups.work_group') }}</th><th>{{ __('report.start') }}</th><th>{{ __('report.end') }}</th><th>{{ __('report.seconds') }}</th><th>{{ __('report.note') }}</th></tr></thead><tbody>
         @forelse ($rows as $row)
-            <tr wire:key="report-{{ $row->id }}"><td>{{ \App\Support\ConnectionReportPresentation::operator($row, $devices, $webUsers) }}<br><small class="text-muted">{{ $row->from_peer }}</small></td><td>{{ \App\Support\ConnectionReportPresentation::device($devices->get($row->rustdesk_id), $row->rustdesk_id) }}</td><td>{{ \App\Services\SessionWorkGroups::label($row) }}</td><td class="text-nowrap">{{ \App\Support\ConnectionReportPresentation::dateTime($row->created_at) }}</td><td class="text-nowrap">{{ \App\Support\ConnectionReportPresentation::dateTime($row->closed_at) }}</td><td>{{ $row->closed_at ? \App\Support\SessionTime::format(max(0, min($end->timestamp, $row->closed_at->timestamp) - max($start->timestamp, $row->created_at->timestamp))) : '—' }}</td><td>{{ $row->note }}</td></tr>
+            <tr wire:key="report-{{ $row->id }}-{{ $row->segment }}"><td>{{ \App\Support\ConnectionReportPresentation::operator($row, $devices, $webUsers) }}<br><small class="text-muted">{{ $row->from_peer }}</small></td><td>{{ \App\Support\ConnectionReportPresentation::device($devices->get($row->rustdesk_id), $row->rustdesk_id) }}</td><td>{{ \App\Services\SessionWorkGroups::label($row) }}</td><td class="text-nowrap">{{ \App\Support\ConnectionReportPresentation::dateTime($row->created_at) }}</td><td class="text-nowrap">{{ \App\Support\ConnectionReportPresentation::dateTime($row->closed_at) }}</td><td>{{ $row->session_closed_at ? \App\Support\SessionTime::format(max(0, min($end->timestamp, $row->closed_at->timestamp) - max($start->timestamp, $row->created_at->timestamp))) : '—' }}</td><td>{{ $row->note }}</td></tr>
         @empty<tr><td colspan="7">{{ __('report.empty') }}</td></tr>@endforelse
     </tbody></table></div>
     <div class="d-md-none">
         @forelse ($rows as $row)
-            <div class="rd-mini mb-2" wire:key="report-mobile-{{ $row->id }}">
+            <div class="rd-mini mb-2" wire:key="report-mobile-{{ $row->id }}-{{ $row->segment }}">
                 <span class="rd-mini-title">{{ \App\Support\ConnectionReportPresentation::operator($row, $devices, $webUsers) }} → {{ \App\Support\ConnectionReportPresentation::device($devices->get($row->rustdesk_id), $row->rustdesk_id) }}</span>
                 <span class="rd-mini-sub">{{ $row->from_peer }}</span>
                 <span class="rd-mini-sub">{{ \App\Services\SessionWorkGroups::label($row) }}</span>
                 <span class="rd-mini-sub">{{ \App\Support\ConnectionReportPresentation::dateTime($row->created_at) }} — {{ \App\Support\ConnectionReportPresentation::dateTime($row->closed_at) }}</span>
-                <span class="rd-mini-sub">{{ $row->closed_at ? \App\Support\SessionTime::format(max(0, min($end->timestamp, $row->closed_at->timestamp) - max($start->timestamp, $row->created_at->timestamp))) : '—' }}</span>
+                <span class="rd-mini-sub">{{ $row->session_closed_at ? \App\Support\SessionTime::format(max(0, min($end->timestamp, $row->closed_at->timestamp) - max($start->timestamp, $row->created_at->timestamp))) : '—' }}</span>
                 @if ($row->note)<span class="rd-mini-sub">{{ $row->note }}</span>@endif
             </div>
         @empty<p>{{ __('report.empty') }}</p>@endforelse

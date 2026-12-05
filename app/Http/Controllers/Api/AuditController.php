@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -57,7 +58,7 @@ class AuditController extends Controller
             return $this->stored();
         }
 
-        return $this->once($request, 'conn', $id, function () use ($request, $action, $id, $connId, $sessionId) {
+        return $this->once($request, 'conn', $id, fn () => DB::transaction(function () use ($request, $action, $id, $connId, $sessionId) {
             if ($action === 'new') {
                 if (! $this->isRetriedNew($id, $connId)) {
                     $row = AuditConnection::create([
@@ -79,12 +80,15 @@ class AuditController extends Controller
             $open = AuditConnection::where('rustdesk_id', $id)
                 ->where('conn_id', $connId)
                 ->whereNull('closed_at')
-                ->latest('id')
+                ->latest('id')->lockForUpdate()
                 ->first();
 
             if ($action === 'close') {
                 if ($open !== null) {
-                    $open->update(['action' => 'close', 'closed_at' => now()]);
+                    if ($sessionId !== '' && $sessionId !== '0' && $open->session_id && (string) $open->session_id !== $sessionId) {
+                        return;
+                    }
+                    $open->update(['action' => 'close', 'closed_at' => now()->max($open->work_group_since ?? $open->created_at)]);
                     ConnectionPath::refresh($open);
                 }
 
@@ -121,7 +125,7 @@ class AuditController extends Controller
                 $open->save();
             }
             ConnectionPath::refresh($open);
-        });
+        }, 5));
     }
 
     /** POST /api/audit/file — spec §21. `info` is a JSON-encoded string. */

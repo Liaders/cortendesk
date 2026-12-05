@@ -16,16 +16,27 @@ class SessionWorkGroupController extends Controller
 {
     public function show(Request $request, string $guid): JsonResponse
     {
-        [$row, $device] = $this->session($request, $guid);
+        return DB::transaction(function () use ($request, $guid) {
+            [$row, $device] = $this->session($request, $guid);
+
+            return $this->snapshot($request, $row, $device);
+        });
+    }
+
+    private function snapshot(Request $request, AuditConnection $row, Device $device): JsonResponse
+    {
         $bindings = ClientOrganizations::bindings($device);
         $permissions = ClientOrganizations::permissions($request->user());
         $unconfirmed = in_array($row->work_group_status, ['required', 'ungrouped'], true);
 
         return response()->json([
             'api_version' => 2,
+            'supports_work_group_switch' => true,
+            'work_group_revision' => (int) $row->work_group_revision,
             'device_has_organization' => $bindings !== [],
             'bindings' => $bindings,
             'permissions' => $permissions + [
+                'can_switch_work_group' => $this->switchable($row),
                 'can_assign' => $row->work_group_status === 'required' || ($unconfirmed && $permissions['can_attach']),
                 'can_attach_and_assign' => $unconfirmed && $permissions['can_attach'],
             ],
@@ -56,10 +67,8 @@ class SessionWorkGroupController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $guid, $data) {
-            [$row, $device] = $this->session($request, $guid);
-            // Serialize with device attachment as well as competing session choices.
-            $device = ClientOrganizations::device($request->user(), $device->rustdesk_id, true);
-            $row = AuditConnection::whereKey($row->id)->lockForUpdate()->firstOrFail();
+            [$row, $device] = $this->session($request, $guid, lock: true);
+
             // A retry stays idempotent even after the configuration or name changes.
             if (in_array($row->work_group_status, ['selected', 'automatic'], true)) {
                 abort_unless((int) $row->work_group_id === (int) $data['group_id'], 409);
@@ -85,12 +94,72 @@ class SessionWorkGroupController extends Controller
         }, 5);
     }
 
-    private function session(Request $request, string $guid): array
+    private function switchable(AuditConnection $row): bool
+    {
+        return $row->closed_at === null && $row->created_at !== null && $row->work_group_id !== null
+            && in_array($row->work_group_status, ['automatic', 'selected'], true);
+    }
+
+    public function switchGroup(Request $request, string $guid): JsonResponse
+    {
+        $data = $request->validate([
+            'group_id' => 'required|integer|min:1',
+            'expected_revision' => 'required|integer|min:0',
+            'attach_device_if_needed' => 'sometimes|boolean',
+        ]);
+        $revision = (int) $data['expected_revision'];
+        $groupId = (int) $data['group_id'];
+        $attach = (bool) ($data['attach_device_if_needed'] ?? false);
+
+        return DB::transaction(function () use ($request, $guid, $revision, $groupId, $attach) {
+            [$row, $device] = $this->session($request, $guid, lock: true);
+
+            abort_unless($this->switchable($row), 409);
+            $current = (int) $row->work_group_revision;
+            $history = DB::table('session_work_group_history')->where('audit_id', $row->id);
+            if ($revision !== $current) {
+                abort_unless($revision === $current - 1 && $history->where('revision', $revision)
+                    ->where('next_group_id', $groupId)->where('attach_requested', $attach)->exists(), 409);
+
+                return $this->snapshot($request, $row, $device);
+            }
+            if ($groupId === (int) $row->work_group_id) {
+                return $this->snapshot($request, $row, $device);
+            }
+            $group = SessionWorkGroups::choices($device)->firstWhere('id', $groupId);
+            if (! $group && $attach) {
+                $group = ClientOrganizations::attach($request->user(), $device, $groupId);
+            }
+            abort_unless($group, 422);
+            $start = $row->work_group_since ?? $row->created_at;
+            $boundary = now()->max($start);
+            DB::table('session_work_group_history')->insert([
+                'audit_id' => $row->id, 'revision' => $current,
+                'group_id' => $row->work_group_id, 'group_name' => $row->work_group_name,
+                'started_at' => $start, 'ended_at' => $boundary,
+                'next_group_id' => $groupId, 'attach_requested' => $attach,
+            ]);
+            $row->forceFill([
+                'work_group_revision' => $current + 1, 'work_group_since' => $boundary,
+                'work_group_id' => $groupId, 'work_group_name' => $group->name,
+                'work_group_status' => 'selected',
+            ])->save();
+
+            return $this->snapshot($request, $row, $device);
+        }, 5);
+    }
+
+    private function session(Request $request, string $guid, bool $lock = false): array
     {
         $token = $request->attributes->get('client_token');
         abort_unless($token instanceof ClientToken && $token->device_id, 403);
-        $row = AuditConnection::where('guid', $guid)->where('from_peer', $token->device_id)->firstOrFail();
-        $device = Device::visibleTo($request->user())->where('rustdesk_id', $row->rustdesk_id)->firstOrFail();
+        $query = AuditConnection::where('guid', $guid)->where('from_peer', $token->device_id);
+        $row = $query->firstOrFail();
+        $device = ClientOrganizations::device($request->user(), $row->rustdesk_id, $lock);
+        if ($lock) {
+            // First assignment and switching always lock the target before the session.
+            $row = $query->where('rustdesk_id', $device->rustdesk_id)->lockForUpdate()->firstOrFail();
+        }
 
         return [$row, $device];
     }

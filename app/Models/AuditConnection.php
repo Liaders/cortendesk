@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 #[Fillable(['action', 'conn_id', 'rustdesk_id', 'from_peer', 'from_name', 'ip', 'session_id', 'conn_type', 'path', 'uuid', 'closed_at', 'guid', 'note', 'note_user_id', 'noted_at'])]
@@ -253,8 +254,14 @@ class AuditConnection extends Model
     {
         $close = ['action' => 'close', 'closed_at' => now()];
 
+        // A concurrent switch may commit while the bulk close waits for its row lock.
+        $timestamp = DB::connection()->getPdo()->quote($close['closed_at']->toDateTimeString());
+        $update = ['action' => 'close', 'closed_at' => DB::raw(
+            "CASE WHEN work_group_since > $timestamp THEN work_group_since ELSE $timestamp END"
+        )];
+
         if (! AuditLogStream::enabled()) {
-            return $query->update($close);
+            return $query->update($update);
         }
 
         $rows = $query->get();
@@ -262,7 +269,7 @@ class AuditConnection extends Model
             return 0;
         }
 
-        $closed = static::query()->whereKey($rows->modelKeys())->whereNull('closed_at')->update($close);
+        $closed = static::query()->whereKey($rows->modelKeys())->whereNull('closed_at')->update($update);
 
         foreach ($rows as $row) {
             AuditLogStream::connection($row->forceFill($close), $reason);

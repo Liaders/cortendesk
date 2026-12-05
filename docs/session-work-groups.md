@@ -356,3 +356,37 @@ values default to false. It changes no access or assignment rules.
 The web organization breakdown can be sorted in either direction by name,
 completed session count or numeric total duration. Sorting changes presentation
 only, without changing totals, session pagination or the exported workbook.
+
+## Switching the organization during a session
+
+GET of the exact session keeps API version 2 and adds `supports_work_group_switch`, integer
+`work_group_revision` (initially 0), and `permissions.can_switch_work_group`. The latter
+requires an open, confirmed attribution. Session ownership and target visibility apply to
+every read and write. The existing PUT still confirms the first choice from the beginning
+of the session, including selection at close. It cannot replace a confirmed choice.
+
+POST `/api/statusdesk/sessions/{guid}/work-group/switch` with the operator bearer token
+and JSON `{"group_id":20,"expected_revision":0}`. An optional boolean
+`attach_device_if_needed` uses the existing device-management and attachment rules.
+Bound organizations are available to the visible device's initiating operator.
+On success the response is the full GET snapshot. An exact retry of the latest transition
+while open returns that snapshot. Conflicting or stale revisions and closed or unconfirmed
+sessions return 409. An unavailable group returns 422, insufficient attachment permissions
+403, invisible or foreign sessions 404, invalid authentication 401, and throttling 429.
+
+Every transition archives the elapsed interval and starts the next at one server UTC
+timestamp. The audit row holds the current interval. Its original creation time is the
+first start and its existing close time ends the final interval, including heartbeat and
+stale-session closes. This also applies to sessions already open at upgrade. An untouched
+history needs no backfill. Interval group IDs and names survive renaming, removal and
+detachment. Reports for switched sessions show the saved names. Unswitched sessions keep
+the existing naming rules. A completed connection counts once overall and once in each
+matching organization. Duration, non-overlapping operator time, exclusions and date bounds
+use the matching intervals. Open connections contribute no duration until closed. The detail
+table and Excel show an entry per matching interval, under the existing export limit of
+10,000 distinct connections.
+
+Apply the additive migration before exposing the new API. For a pilot, verify one updated
+operator can switch and confirm both organizations in the report. An older image understands
+only the final attribution. Keep the history table and revision columns on rollback so an
+upgrade can recover the full breakdown.
