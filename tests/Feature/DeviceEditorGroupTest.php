@@ -14,7 +14,7 @@ it('selects a created group without losing unsaved device fields', function () {
     $this->actingAs($admin);
     $editor = Livewire::test(DeviceList::class)->call('edit', $device->id)->set('formAlias', 'Unsaved alias')->set('formNote', 'Unsaved note')->call('selectEditorGroup', -1)->assertSet('newGroupDialogOpen', true);
     $token = $editor->get('groupCreationToken');
-    Livewire::test(GroupList::class, ['deviceEditor' => true, 'editorToken' => $token])->set('name', 'Customer group')->set('note', 'Group note')->call('save')->assertDispatched('device-editor-group-closed', token: $token);
+    Livewire::test(GroupList::class, ['deviceEditor' => true, 'editorToken' => $token])->set('inn', '7707083893')->set('name', 'Customer group')->set('note', 'Group note')->call('save')->assertDispatched('device-editor-group-closed', token: $token);
     $group = DeviceGroup::where('name', 'Customer group')->firstOrFail();
     $editor->call('finishEditorGroup', $token)->assertSet('formGroupId', $group->id)->assertSet('formAlias', 'Unsaved alias')->assertSet('formNote', 'Unsaved note')->assertSet('newGroupDialogOpen', false)->call('save');
     expect($device->fresh()->device_group_id)->toBe($group->id);
@@ -52,7 +52,7 @@ it('allows delegated creation without granting visibility to other groups', func
     $before = $user->accessibleDeviceGroupIds();
     $editor = Livewire::test(DeviceList::class)->call('edit', $device->id)->call('selectEditorGroup', -1);
     $token = $editor->get('groupCreationToken');
-    Livewire::test(GroupList::class, ['deviceEditor' => true, 'editorToken' => $token])->set('name', 'New customer')->call('save');
+    Livewire::test(GroupList::class, ['deviceEditor' => true, 'editorToken' => $token])->set('inn', '7707083893')->set('name', 'New customer')->call('save');
     $group = DeviceGroup::where('name', 'New customer')->firstOrFail();
     $editor->call('finishEditorGroup', $token)->assertSet('formGroupId', $group->id)->call('save');
     expect($device->fresh()->device_group_id)->toBe($group->id);

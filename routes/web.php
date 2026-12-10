@@ -11,6 +11,7 @@ use App\Http\Controllers\DiagnosticsController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OidcController;
+use App\Http\Controllers\OrganizationRegistryController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ShareController;
 use App\Http\Controllers\WebClientPageController;
@@ -153,6 +154,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/devices/{device}', fn (int $device) => view('devices.show', ['device' => $device]))
         ->whereNumber('device')->name('devices.show')
         ->middleware('console-can:device,r');
+
+    Route::post('/settings/dadata', [OrganizationRegistryController::class, 'settings'])
+        ->middleware('console-can:setting,rw')->name('settings.dadata');
+    Route::get('/organizations/inn-lookup', [OrganizationRegistryController::class, 'lookup'])
+        ->middleware(['console-can:group,rw', 'throttle:30,1,dadata-web'])->name('organizations.inn-lookup');
 
     Route::view('/settings', 'settings.index')->name('settings')
         ->middleware('console-can:setting,r');

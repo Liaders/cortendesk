@@ -6,11 +6,13 @@ use App\Models\ClientToken;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\SessionWorkGroups;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
@@ -71,7 +73,7 @@ it('offers only permitted user groups and defaults the sole own group', function
 });
 
 it('creates once with permitted grants and detects payload conflicts', function () {
-    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'name' => 'New customer', 'user_group_ids' => [$this->team->id]];
+    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'inn' => '7707083893', 'name' => 'New customer', 'user_group_ids' => [$this->team->id]];
     $response = managementClient()->postJson('/api/statusdesk/organizations', $payload)->assertOk()
         ->assertJsonPath('user_group_ids', [$this->team->id]);
     $id = $response->json('organization.id');
@@ -133,7 +135,7 @@ it('never attaches hidden organizations or devices and respects read-only roles'
 it('isolates request ids by actor and operation and rejects reuse for another device', function () {
     $key = (string) Str::uuid();
     $created = managementClient()->postJson('/api/statusdesk/organizations', [
-        'request_id' => $key, 'device_id' => '000123', 'name' => 'Created', 'user_group_ids' => [],
+        'request_id' => $key, 'device_id' => '000123', 'inn' => '7707083893', 'name' => 'Created', 'user_group_ids' => [],
     ])->assertOk()->json('organization.id');
     managementClient()->postJson('/api/statusdesk/devices/000123/work-groups', ['group_id' => $created, 'request_id' => $key])->assertOk();
     $second = Device::withoutEvents(fn () => Device::create(['rustdesk_id' => 'second', 'uuid' => 'second', 'status' => 'active', 'user_id' => $this->actor->id]));
@@ -143,7 +145,7 @@ it('isolates request ids by actor and operation and rejects reuse for another de
     $other = User::create(['username' => 'admin2', 'password' => 'test', 'is_active' => true, 'is_admin' => true]);
     $otherToken = ClientToken::issue($other, ['id' => 'source2']);
     managementClient($otherToken)->postJson('/api/statusdesk/organizations', [
-        'request_id' => $key, 'device_id' => '000123', 'name' => 'Other actor', 'user_group_ids' => [],
+        'request_id' => $key, 'device_id' => '000123', 'inn' => '0272014137', 'name' => 'Other actor', 'user_group_ids' => [],
     ])->assertOk();
     expect(DeviceGroup::whereIn('name', ['Created', 'Other actor'])->count())->toBe(2);
 });
@@ -238,7 +240,7 @@ it('requires a client token for every new endpoint', function () {
 
 it('recovers creation after a lost response and assigns the created organization atomically', function () {
     $row = managementSession();
-    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'name' => 'Created during session', 'user_group_ids' => []];
+    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'inn' => '7707083893', 'name' => 'Created during session', 'user_group_ids' => []];
     $id = managementClient()->postJson('/api/statusdesk/organizations', $payload)->assertOk()->json('organization.id');
     managementClient()->postJson('/api/statusdesk/organizations', $payload)->assertOk()->assertJsonPath('organization.id', $id);
     managementClient()->putJson('/api/statusdesk/sessions/'.$row->guid.'/work-group', [
@@ -250,7 +252,7 @@ it('recovers creation after a lost response and assigns the created organization
 });
 
 it('does not revive deleted results or restore removed bindings on replay', function () {
-    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'name' => 'Temporary', 'user_group_ids' => []];
+    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'inn' => '7707083893', 'name' => 'Temporary', 'user_group_ids' => []];
     $id = managementClient()->postJson('/api/statusdesk/organizations', $payload)->assertOk()->json('organization.id');
     $attachment = ['group_id' => $id, 'request_id' => (string) Str::uuid()];
     managementClient()->postJson('/api/statusdesk/devices/000123/work-groups', $attachment)->assertOk();
@@ -276,7 +278,7 @@ it('does not give an existing additional organization primary access on a later 
 });
 
 it('rechecks role and device access on mutation retries', function () {
-    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'name' => 'Before demotion', 'user_group_ids' => []];
+    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'inn' => '7707083893', 'name' => 'Before demotion', 'user_group_ids' => []];
     managementClient()->postJson('/api/statusdesk/organizations', $payload)->assertOk();
     $this->actor->update(['role_id' => null]);
     managementClient()->postJson('/api/statusdesk/organizations', $payload)->assertForbidden();
@@ -310,4 +312,44 @@ it('reattaches before reconnecting so a new session can choose another organizat
     expect($old->fresh()->work_group_id)->toBe($this->group->id);
     expect($old->fresh()->work_group_status)->toBe('automatic');
     expect($next->fresh()->work_group_id)->toBe($nextGroup->id);
+});
+
+it('resolves a visible local INN before DaData and hides inaccessible duplicates', function () {
+    $url = '/api/statusdesk/organization-inn-lookup?device_id=000123&rdgen_request_scope=test&inn=';
+    $this->group->update(['inn' => '7707083893']);
+    $hidden = DeviceGroup::create(['name' => 'Private organization', 'inn' => '0272014137']);
+    managementClient()->getJson($url.'7707083893')->assertOk()->assertJsonPath('existing.id', $this->group->id)->assertJsonCount(0, 'suggestions');
+    managementClient()->getJson($url.'0272014137')->assertServiceUnavailable()->assertDontSee($hidden->name);
+    managementClient()->getJson($url.'7707083894')->assertUnprocessable();
+    $payload = ['device_id' => '000123', 'request_id' => (string) Str::uuid(), 'name' => 'Manual', 'user_group_ids' => []];
+    managementClient()->postJson('/api/statusdesk/organizations', $payload)->assertUnprocessable();
+    managementClient()->postJson('/api/statusdesk/organizations', $payload + ['inn' => '0272014137'])->assertUnprocessable()->assertDontSee($hidden->name);
+    managementClient()->postJson('/api/statusdesk/organizations', $payload + ['inn' => '500100732259'])->assertOk();
+});
+
+it('returns editable registry suggestions and translates upstream authorization errors to 503', function () {
+    Setting::put('dadata_api_token', encrypt('sample-key', false));
+    Http::fakeSequence()->push(['suggestions' => [
+        ['value' => 'Branch', 'data' => ['kpp' => '123', 'address' => ['value' => 'Street']]],
+        ['value' => '', 'data' => ['type' => 'INDIVIDUAL', 'fio' => ['name' => 'Ivan']]],
+    ]])->push([], 403);
+    $url = '/api/statusdesk/organization-inn-lookup?device_id=000123&inn=500100732259';
+    managementClient()->getJson($url)->assertOk()->assertJsonCount(2, 'suggestions')->assertJsonPath('suggestions.0.address', 'Street')->assertJsonPath('suggestions.1.name', 'Ivan')->assertDontSee('sample-key');
+    managementClient()->getJson($url)->assertServiceUnavailable();
+    Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Token sample-key') && $r['query'] === '500100732259');
+});
+
+it('keeps the registry token private through save, blank replacement and explicit deletion', function () {
+    $admin = User::create(['username' => 'settings-admin', 'password' => 'test', 'is_admin' => true]);
+    $this->actingAs($admin);
+    foreach (['first-key', '', 'second-key'] as $value) {
+        $this->post('/settings/dadata', ['password' => $value])->assertRedirect();
+        $stored = Setting::get('dadata_api_token');
+        expect(decrypt($stored, false))->toBe($value ?: 'first-key');
+        expect($stored)->not->toBe($value);
+    }
+    $this->actingAs($this->actor)->post('/settings/dadata', ['remove' => 1])->assertRedirect(route('overview'));
+    expect(decrypt(Setting::get('dadata_api_token'), false))->toBe('second-key');
+    $this->actingAs($admin)->post('/settings/dadata', ['remove' => 1])->assertRedirect();
+    expect(Setting::get('dadata_api_token'))->toBeNull();
 });

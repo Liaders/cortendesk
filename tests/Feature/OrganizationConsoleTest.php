@@ -19,7 +19,7 @@ it('creates an additional organization without changing the primary or granting 
         ->assertViewHas('editorGroups', fn ($groups) => $groups->contains('id', $primary->id))
         ->call('createEditorWorkGroup')->assertSet('groupCreationPurpose', 'work');
     $token = $editor->get('groupCreationToken');
-    Livewire::test(GroupList::class, ['deviceEditor' => true, 'editorToken' => $token])->set('name', 'New organization')->call('save');
+    Livewire::test(GroupList::class, ['deviceEditor' => true, 'editorToken' => $token])->set('inn', '7707083893')->set('name', 'New organization')->call('save');
     $created = DeviceGroup::where('name', 'New organization')->firstOrFail();
     $editor->call('finishEditorGroup', $token)->assertSet('formGroupId', $primary->id)
         ->assertSet('formWorkGroupIds', [$created->id])->assertSet('formAlias', 'Unsaved')->call('save')->assertHasNoErrors();

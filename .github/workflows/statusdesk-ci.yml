@@ -100,6 +100,17 @@ jobs:
       - name: Start an isolated server and verify the report
         run: bash scripts/statusdesk/smoke-container.sh statusdesk-console:test
 
+      - name: Save the reviewed candidate
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/organization-inn'
+        run: docker save statusdesk-console:test | gzip > statusdesk-console.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/organization-inn'
+        with:
+          name: statusdesk-console-1.23.0-status.17
+          path: statusdesk-console.tar.gz
+          retention-days: 7
+          compression-level: 0
+
   publish:
     if: github.repository == 'Liaders/cortendesk' && github.event_name == 'push' && github.ref == 'refs/heads/codex/statusdesk-main'
     needs: [tests, firewall, container]

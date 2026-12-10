@@ -153,6 +153,7 @@ class GroupList extends Component
             $this->editing = null;
         }
 
+        $this->name = trim($this->name);
         $this->inn = trim($this->inn);
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -161,7 +162,7 @@ class GroupList extends Component
             'device_group_ids.*' => [Rule::exists('device_groups', 'id')],
             'accessor_group_ids' => ['array'],
             'accessor_group_ids.*' => [Rule::exists('user_groups', 'id')],
-            'inn' => $this->modalType === 'devices' ? ['nullable', 'string', new OrganizationInn, Rule::unique('device_groups', 'inn')->ignore($this->editing)] : ['nullable'],
+            'inn' => $this->modalType === 'devices' ? [$this->editing ? 'nullable' : 'required', 'string', new OrganizationInn, Rule::unique('device_groups', 'inn')->ignore($this->editing)] : ['nullable'],
         ]);
 
         $deviceGroupIds = array_map('intval', $validated['device_group_ids'] ?? []);
@@ -179,7 +180,7 @@ class GroupList extends Component
             $group = $this->model()::findOrFail($this->editing);
             $group->update($validated);
         } else {
-            $group = $this->model()::create($validated);
+            $group = $this->modalType === 'devices' ? DeviceGroup::createWithUniqueInn($validated) : $this->model()::create($validated);
         }
 
         // ---- Escalation guards for a delegated group-manager (PLAN D4) -------
@@ -236,6 +237,20 @@ class GroupList extends Component
         }
 
         $this->closeModal();
+    }
+
+    public function chooseExistingOrganization(int $id): void
+    {
+        $this->authorizeConsole('group', 'rw');
+        $actor = auth()->user();
+        $group = DeviceGroup::query()->when(! $actor->is_admin, fn ($q) => $q->whereIn('id', $actor->accessibleDeviceGroupIds()))->findOrFail($id);
+        if ($this->deviceEditor) {
+            $this->authorizeConsole('device', 'rw');
+            session()->put('device-editor-groups.'.$this->editorToken, $group->id);
+            $this->closeModal();
+        } else {
+            $this->edit('devices', $group->id);
+        }
     }
 
     public function deleteGroup(string $type, int $id): void

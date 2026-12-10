@@ -390,3 +390,15 @@ Apply the additive migration before exposing the new API. For a pilot, verify on
 operator can switch and confirm both organizations in the report. An older image understands
 only the final attribution. Keep the history table and revision columns on rollback so an
 upgrade can recover the full breakdown.
+
+## Organization creation by INN
+
+Device organization options expose `permissions.can_create_with_inn` alongside
+`can_create`. Create options require a name and a valid 10- or 12-digit INN.
+GET `/api/statusdesk/organization-inn-lookup?device_id=000123&inn=7707083893`
+checks device visibility and creation rights. The optional client request scope
+is opaque and does not grant access. The response echoes the string INN and
+contains a visible existing organization or a list of name, KPP and address
+suggestions. Missing credentials and registry failures return 503. Manual
+creation remains available. POST still creates only an organization. Existing
+receipts can be replayed with their original payload even without an INN.

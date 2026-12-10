@@ -6,6 +6,8 @@ use App\Support\OrganizationIdentity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Validation\ValidationException;
 
 class DeviceGroup extends Model
 {
@@ -26,6 +28,18 @@ class DeviceGroup extends Model
             $group->inn = trim((string) $group->inn) ?: null;
         });
         static::deleted(fn () => Strategy::recomputeAll());
+    }
+
+    public static function createWithUniqueInn(array $attributes): self
+    {
+        try {
+            return static::create($attributes);
+        } catch (UniqueConstraintViolationException $e) {
+            if (! str_contains(strtolower($e->getMessage()), 'inn')) {
+                throw $e;
+            }
+            throw ValidationException::withMessages(['inn' => __('validation.unique', ['attribute' => __('organization_import.inn')])]);
+        }
     }
 
     public function devices(): HasMany

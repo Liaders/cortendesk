@@ -7,6 +7,7 @@ use App\Models\ConsoleAudit;
 use App\Models\DeviceGroup;
 use App\Rules\OrganizationInn;
 use App\Services\ClientOrganizations;
+use App\Services\OrganizationRegistry;
 use App\Support\OrganizationSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,9 +32,19 @@ class ClientOrganizationsController extends Controller
 
         return response()->json([
             'api_version' => 2, 'device_has_organization' => $bindings !== [], 'bindings' => $bindings,
-            'permissions' => ClientOrganizations::permissions($request->user()), 'total' => $total,
+            'permissions' => ClientOrganizations::permissions($request->user()) + ['can_create_with_inn' => ClientOrganizations::permissions($request->user())['can_create']], 'total' => $total,
             'data' => $rows->values()->all(),
         ]);
+    }
+
+    public function lookup(Request $request): JsonResponse
+    {
+        $device = ClientOrganizations::device($request->user(), $request->validate(['device_id' => 'required|string|max:255'])['device_id']);
+        abort_unless(ClientOrganizations::permissions($request->user())['can_create'], 403);
+        $inn = $request->validate(['inn' => ['required', 'string', new OrganizationInn]])['inn'];
+        $visible = ClientOrganizations::attachable($request->user(), $device);
+
+        return response()->json(OrganizationRegistry::lookup($visible, $inn))->header('Cache-Control', 'private, no-store');
     }
 
     public function createOptions(Request $request): JsonResponse
@@ -46,7 +57,7 @@ class ClientOrganizationsController extends Controller
 
         return response()->json([
             'api_version' => 2, 'can_create' => $allowed,
-            'fields' => ['name' => ['required' => true, 'max_length' => 255], 'note' => ['required' => false, 'max_length' => 500], 'inn' => ['required' => false, 'max_length' => 12]],
+            'fields' => ['name' => ['required' => true, 'max_length' => 255], 'note' => ['required' => false, 'max_length' => 500], 'inn' => ['required' => true, 'max_length' => 12]],
             'user_groups' => $groups->values()->all(),
             'default_user_group_ids' => count($own) === 1 ? $own : [],
         ]);
@@ -72,8 +83,8 @@ class ClientOrganizationsController extends Controller
             $payload['inn'] = $data['inn'];
         }
         $result = ClientOrganizations::once($request->user(), 'create', $data['request_id'], $payload, function () use ($payload) {
-            validator($payload, ['inn' => ['nullable', Rule::unique('device_groups', 'inn')]])->validate();
-            $group = DeviceGroup::create(['name' => $payload['name'], 'note' => $payload['note'], 'inn' => $payload['inn'] ?? null]);
+            validator($payload, ['inn' => ['required', Rule::unique('device_groups', 'inn')]])->validate();
+            $group = DeviceGroup::createWithUniqueInn(['name' => $payload['name'], 'note' => $payload['note'], 'inn' => $payload['inn'] ?? null]);
             $group->syncAccessorUserGroups($payload['user_group_ids']);
             ConsoleAudit::record('group.create', 'Created device group '.$group->name, 'group', (string) $group->id);
 

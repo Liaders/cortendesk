@@ -86,6 +86,7 @@ Route::middleware('auth:client')->group(function () {
     Route::put('/statusdesk/devices/{id}/alias', [DeviceAliasController::class, 'update'])->middleware('throttle:60,1,statusdesk-alias-write');
     Route::get('/statusdesk/organizations', [OrganizationsController::class, 'index']);
     Route::get('/statusdesk/devices/{id}/organization-options', [ClientOrganizationsController::class, 'options']);
+    Route::get('/statusdesk/organization-inn-lookup', [ClientOrganizationsController::class, 'lookup'])->middleware('throttle:30,1,dadata-client');
     Route::get('/statusdesk/organization-create-options', [ClientOrganizationsController::class, 'createOptions']);
     Route::post('/statusdesk/organizations', [ClientOrganizationsController::class, 'create'])->middleware('throttle:30,1,statusdesk-org-create');
     Route::post('/statusdesk/devices/{id}/work-groups', [ClientOrganizationsController::class, 'attach'])->middleware('throttle:60,1,statusdesk-org-attach');

@@ -11,15 +11,19 @@
                             </h5>
                             <button type="button" class="btn-close" wire:click="closeModal" aria-label="{{ __('common.close') }}"></button>
                         </div>
-                        <div class="modal-body">
+                        <div class="modal-body" x-data="organizationInnPicker($wire, '{{ route('organizations.inn-lookup') }}')">
                             <div class="mb-3">
                                 <label class="form-label" for="gl-name">{{ __('common.name') }} <span class="text-danger">*</span></label>
                                 <input type="text" id="gl-name" class="form-control @error('name') is-invalid @enderror"
-                                       wire:model="name" autocomplete="off">
+                                       required maxlength="255" x-on:input="edits++" wire:model="name" autocomplete="off">
                                 @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             @if ($modalType === 'devices')
-                                <div class="mb-3"><label class="form-label" for="gl-inn">{{ __('organization_import.inn') }}</label><input type="text" id="gl-inn" inputmode="numeric" maxlength="12" class="form-control @error('inn') is-invalid @enderror" wire:model="inn" autocomplete="off"><div class="form-text">{{ __('organization_import.inn_help') }}</div>@error('inn')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                                <div class="mb-3"><label class="form-label" for="gl-inn">{{ __('organization_import.inn') }}</label><input type="text" id="gl-inn" inputmode="numeric" maxlength="12" class="form-control @error('inn') is-invalid @enderror" @if (!$editing) required x-on:input="lookup($event.target.value)" @endif wire:model="inn" autocomplete="off"><div class="form-text">{{ $editing ? __('organization_import.inn_help') : __('dadata.inn_help') }}</div>@error('inn')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                                @unless ($editing)
+                                    <template x-if="existing"><button type="button" class="btn btn-link" x-on:click="$wire.chooseExistingOrganization(existing.id)" x-text="existing.name"></button></template>
+                                    <template x-for="(item,index) in matches" :key="index"><button type="button" class="list-group-item list-group-item-action" x-on:click="$wire.name=item.name; edits++" x-text="[item.name,item.kpp,item.address].filter(Boolean).join(' · ')"></button></template>
+                                @endunless
                             @endif
                             <div class="mb-3">
                                 <label class="form-label" for="gl-note">{{ __('common.note') }}</label>

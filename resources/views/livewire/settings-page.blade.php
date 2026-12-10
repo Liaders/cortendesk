@@ -52,6 +52,9 @@
             'maintenance' => ['ri-database-2-line', __('settings.maintenance')],
             'backups' => ['ri-archive-line', __('backups.backups')],
         ];
+        if (auth()->user()->is_admin && auth()->user()->consoleAllows('setting', 'rw')) {
+            $tabs['dadata'] = ['ri-database-2-line', 'DaData'];
+        }
     @endphp
     {{-- The label stays visible at every width. Six tabs do not fit across a
          390px screen, but .rd-tabbar is a horizontal scroller (section 17 of
@@ -943,6 +946,16 @@
             </div>
         </div>
 
+        @if (isset($tabs['dadata']) && $tab === 'dadata')
+            <form method="post" action="{{ route('settings.dadata') }}" class="card card-body">
+                @csrf
+                <label for="dadata-token" class="form-label">DaData API Token</label>
+                <p class="text-muted">{{ \App\Models\Setting::get(\App\Services\OrganizationRegistry::TOKEN) ? __('dadata.configured') : __('diagnostics.not_configured') }}</p>
+                <input id="dadata-token" class="form-control mb-3" type="password" name="password" maxlength="1024" autocomplete="new-password">
+                <div><button class="btn btn-primary">{{ __('common.save') }}</button>
+                <button class="btn btn-outline-danger" name="remove" value="1">{{ __('common.delete') }}</button></div>
+            </form>
+        @endif
         {{-- =========================== BACKUPS =========================== --}}
         <div class="tab-pane {{ $tab === 'backups' ? 'show active' : '' }}">
             @livewire(App\Livewire\BackupManager::class)
