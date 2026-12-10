@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Crypt;
@@ -25,7 +26,7 @@ final class OrganizationRegistry
             $response = Http::withoutRedirecting()->timeout(7)->acceptJson()
                 ->withToken(Crypt::decryptString($encrypted), 'Token')
                 ->post('https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party', ['query' => $inn]);
-        } catch (ConnectionException|\Illuminate\Contracts\Encryption\DecryptException) {
+        } catch (ConnectionException|DecryptException) {
             abort(503);
         }
         abort_unless($response->successful() && is_array($response->json('suggestions')), 503);
