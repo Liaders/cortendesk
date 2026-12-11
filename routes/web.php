@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\ClientDownloadController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DevicePasswordController;
 use App\Http\Controllers\DiagnosticsController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ShareController;
 use App\Http\Controllers\WebClientPageController;
 use App\Http\Controllers\WebClientPasswordController;
+use App\Http\Middleware\ProtectDevicePasswords;
 use Illuminate\Support\Facades\Route;
 
 // Web-client bootstrap script (loaded by the static V1 web client pre-login)
@@ -96,7 +98,14 @@ Route::post('/s/start', [ShareController::class, 'start'])->middleware('throttle
 Route::post('/s/ping', [ShareController::class, 'ping'])->middleware('throttle:60,1,share-ping')->name('share.ping');
 Route::post('/s/end', [ShareController::class, 'end'])->middleware('throttle:60,1,share-end')->name('share.end');
 
+Route::get('/password-confirmations/oidc/start/{id}', [DevicePasswordController::class, 'start'])->where('id', '[A-Za-z0-9]{48}')->name('vault.start')->middleware([ProtectDevicePasswords::class, 'throttle:30,1,vault-browser']);
+Route::get('/password-confirmations/oidc/callback', [DevicePasswordController::class, 'callback'])->name('vault.callback')->middleware([ProtectDevicePasswords::class, 'throttle:30,1,vault-callback']);
+
 Route::middleware('auth')->group(function () {
+    Route::post('/password-confirmations', [DevicePasswordController::class, 'confirm'])->name('vault.web.confirm')->middleware([ProtectDevicePasswords::class, 'throttle:10,1,vault-web-confirm']);
+    Route::post('/password-confirmations/oidc/result', [DevicePasswordController::class, 'result'])->name('vault.web.result')->middleware([ProtectDevicePasswords::class, 'throttle:90,1,vault-web-poll']);
+    Route::post('/devices/{id}/saved-password/{action}', [DevicePasswordController::class, 'access'])
+        ->whereNumber('id')->whereIn('action', ['save', 'delete', 'copy', 'reveal'])->name('vault.web.access')->middleware([ProtectDevicePasswords::class, 'throttle:60,1,vault-web-access']);
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // My Account — own profile, password and 2FA, for every user (PLAN A6).

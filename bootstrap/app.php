@@ -14,6 +14,7 @@ use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\ThrottleHealthProbe;
 use App\Http\Middleware\TrustConfiguredProxies;
 use App\Models\TrustedDevice;
+use App\Services\DevicePasswordVault;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,6 +22,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -85,6 +87,27 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*', 'webclient/address-book-password'),
         );
+
+        $exceptions->respond(function (Response $response) {
+            if (request()->is('api/statusdesk/password-confirmations*', 'api/statusdesk/devices/*/saved-password/reveal',
+                'password-confirmations*', 'devices/*/saved-password/*')) {
+                $status = $response->getStatusCode();
+                $code = $status >= 500 ? 'confirmation_unavailable' : ([401 => 'unauthenticated', 429 => 'rate_limited'][$status] ?? null);
+                if ($status >= 500) {
+                    $status = 503;
+                }
+                if ($code !== null) {
+                    $retry = $response->headers->get('Retry-After');
+                    $response = DevicePasswordVault::reply(['error' => ['code' => $code]], $status);
+                    if ($retry !== null) {
+                        $response->headers->set('Retry-After', $retry);
+                    }
+                }
+                $response->headers->set('Cache-Control', 'no-store');
+            }
+
+            return $response;
+        });
 
         // HTTPS-only cookies over plain HTTP: the browser drops the session
         // cookie, so every form POST fails CSRF with a bare 419. Send the user

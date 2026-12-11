@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\User;
+use App\Services\DevicePasswordVault;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -85,11 +86,18 @@ class GroupTabController extends Controller
             ->orderBy('rustdesk_id');
 
         $total = (clone $query)->count();
+        $capabilities = DevicePasswordVault::capabilities($request->user());
+        if ($capabilities['can_see_presence']) {
+            $query->select('devices.*')->selectRaw('EXISTS (SELECT 1 FROM device_passwords WHERE device_passwords.device_id = devices.id) AS has_saved_password');
+        }
 
         return response()->json([
             'total' => $total,
+            'device_passwords' => $capabilities,
             'data' => $query->forPage($page, $size)->get()
                 ->map(fn (Device $d) => [
+                    ...($capabilities['can_see_presence'] ? ['has_saved_password' => (bool) $d->has_saved_password] : []),
+                    ...($capabilities['can_open_device_page'] ? ['device_page_path' => route('devices.show', $d->id, false)] : []),
                     'id' => $d->rustdesk_id,
                     // Not read by stock clients; for customised ones that
                     // want the console's name for a device (issue #28).

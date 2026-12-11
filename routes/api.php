@@ -20,6 +20,8 @@ use App\Http\Controllers\Api\ServerLinkController;
 use App\Http\Controllers\Api\SessionWorkGroupController;
 use App\Http\Controllers\Api\SyncController;
 use App\Http\Controllers\Api\WebClientController;
+use App\Http\Controllers\DevicePasswordController;
+use App\Http\Middleware\ProtectDevicePasswords;
 use App\Http\Middleware\VerifyServerSecret;
 use Illuminate\Support\Facades\Route;
 
@@ -77,6 +79,9 @@ Route::middleware('throttle:device-sync')->group(function () {
 
 // ---- Bearer-token endpoints ---------------------------------------------
 Route::middleware('auth:client')->group(function () {
+    Route::post('/statusdesk/password-confirmations', [DevicePasswordController::class, 'confirm'])->middleware([ProtectDevicePasswords::class, 'throttle:10,1,vault-confirm']);
+    Route::post('/statusdesk/password-confirmations/oidc/result', [DevicePasswordController::class, 'result'])->middleware([ProtectDevicePasswords::class, 'throttle:90,1,vault-poll']);
+    Route::post('/statusdesk/devices/{id}/saved-password/reveal', [DevicePasswordController::class, 'access'])->middleware([ProtectDevicePasswords::class, 'throttle:60,1,vault-reveal']);
     Route::post('/logout', [ClientAuthController::class, 'logout']);
     Route::post('/currentUser', [ClientAuthController::class, 'currentUser']);
     Route::put('/audit', [AuditController::class, 'note']);

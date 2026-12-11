@@ -27,7 +27,7 @@ final class Permissions
 
     /** Console areas a role can grant. Superset of ApiToken::RESOURCES. */
     public const CONSOLE_RESOURCES = [
-        'device', 'device_unassigned', 'user', 'group', 'address_book', 'audit', 'strategy', 'setting', 'token',
+        'device', 'device_unassigned', 'device_password', 'user', 'group', 'address_book', 'audit', 'strategy', 'setting', 'token',
     ];
 
     /** @return array<string,string> level => translated label */
@@ -39,7 +39,7 @@ final class Permissions
     /** @return array<string,string> */
     public static function resourceLabels(): array
     {
-        return self::translated('resource', self::RESOURCE_LABELS) + ['device_unassigned' => __('unorganized_devices.label')];
+        return self::translated('resource', self::RESOURCE_LABELS) + ['device_unassigned' => __('unorganized_devices.label'), 'device_password' => __('vault.title')];
     }
 
     /** @return array<string,string> */
@@ -48,6 +48,7 @@ final class Permissions
         return array_replace(self::translated('resource_hint', self::RESOURCE_HINTS), [
             'device' => __('unorganized_devices.device_hint'),
             'device_unassigned' => __('unorganized_devices.hint'),
+            'device_password' => __('vault.hint'),
         ]);
     }
 

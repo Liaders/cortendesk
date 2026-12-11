@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ConsoleAudit;
+use App\Models\Device;
+use App\Models\User;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+
+final class DevicePasswordVault
+{
+    private static function key(): string
+    {
+        $setting = (string) config('device-passwords.key');
+
+        return str_starts_with($setting, 'base64:') ? (base64_decode(substr($setting, 7), true) ?: '') : '';
+    }
+
+    public static function enabled(): bool
+    {
+        $key = self::key();
+        $appKey = (string) config('app.key');
+        if (str_starts_with($appKey, 'base64:')) {
+            $appKey = base64_decode(substr($appKey, 7), true) ?: '';
+        }
+
+        return strlen($key) === 32 && ! hash_equals($appKey, $key);
+    }
+
+    public static function capabilities(User $user): array
+    {
+        $visible = self::enabled() && $user->consoleAllows('device') && $user->consoleAllows('device_password');
+
+        return ['version' => 1, 'can_see_presence' => $visible,
+            'can_reveal' => $visible && $user->consoleAllows('device_password', 'rw'),
+            'can_open_device_page' => $visible];
+    }
+
+    public static function check(User $user): void
+    {
+        if (! self::capabilities($user)['can_reveal']) {
+            self::fail('forbidden', 403);
+        }
+    }
+
+    public static function reply(array $data, int $status = 200): JsonResponse
+    {
+        return response()->json($data, $status, ['Cache-Control' => 'no-store']);
+    }
+
+    public static function fail(string $code, int $status, array $extra = []): never
+    {
+        throw new HttpResponseException(self::reply(['error' => ['code' => $code] + $extra], $status));
+    }
+
+    public static function perform(Device $device, string $action, #[\SensitiveParameter] ?string $password): array
+    {
+        return DB::transaction(function () use ($device, $action, $password) {
+            $vault = DB::table('device_passwords');
+            $record = (clone $vault)->where('device_id', $device->id);
+            $cipher = new Encrypter(self::key(), 'aes-256-gcm');
+            $result = ['ok' => true];
+            if ($action === 'save') {
+                if ($password === null || $password === '' || strlen($password) > 4096) {
+                    self::fail('invalid_request', 422);
+                }
+                $vault->upsert([['device_id' => $device->id, 'ciphertext' => $cipher->encryptString($device->id."\n".$password)]],
+                    ['device_id'], ['ciphertext']);
+            } elseif ($action === 'delete') {
+                $record->delete();
+            } else {
+                $value = $record->value('ciphertext');
+                if ($value === null) {
+                    self::fail('password_not_found', 404);
+                }
+                $plain = $cipher->decryptString($value);
+                $prefix = $device->id."\n";
+                if (! str_starts_with($plain, $prefix)) {
+                    self::fail('confirmation_unavailable', 503);
+                }
+                $result = ['password' => substr($plain, strlen($prefix))];
+            }
+            ConsoleAudit::record('device.password.'.$action, 'Device password: '.$action, 'device', (string) $device->id);
+
+            return $result;
+        });
+    }
+}

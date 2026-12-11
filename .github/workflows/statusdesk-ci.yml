@@ -2,7 +2,7 @@ name: StatusDesk checks and image
 
 on:
   push:
-    branches: [codex/statusdesk-main]
+    branches: [codex/statusdesk-main, codex/device-password-vault]
   pull_request:
     branches: [codex/statusdesk-main]
   workflow_dispatch:
@@ -101,12 +101,12 @@ jobs:
         run: bash scripts/statusdesk/smoke-container.sh statusdesk-console:test
 
       - name: Save the reviewed candidate
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/organization-inn'
+        if: github.ref == 'refs/heads/codex/device-password-vault'
         run: docker save statusdesk-console:test | gzip > statusdesk-console.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/organization-inn'
+        if: github.ref == 'refs/heads/codex/device-password-vault'
         with:
-          name: statusdesk-console-1.23.0-status.17
+          name: statusdesk-console-${{ steps.version.outputs.version }}
           path: statusdesk-console.tar.gz
           retention-days: 7
           compression-level: 0

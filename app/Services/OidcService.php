@@ -230,7 +230,8 @@ class OidcService
             throw new OidcException(__('messages.oidc_no_id_token'));
         }
 
-        $claims = $this->verifyIdToken($idToken, $nonce);
+        $signedClaims = $this->verifyIdToken($idToken, $nonce);
+        $claims = $signedClaims;
 
         // Claims can live in either the ID token or userinfo depending on the
         // provider's mappers — Keycloak, Authentik and Entra all put
@@ -241,7 +242,7 @@ class OidcService
             $claims,
         );
 
-        return ['claims' => $claims, 'id_token' => $idToken];
+        return ['claims' => $claims, 'signed_claims' => $signedClaims, 'id_token' => $idToken];
     }
 
     /**

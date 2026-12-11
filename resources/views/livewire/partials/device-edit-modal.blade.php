@@ -40,6 +40,9 @@
                             </div>
                         </div>
                         @include('livewire.partials.device-work-groups')
+                        @if ($editingId > 0)
+                            @include('livewire.partials.device-password', ['vaultId' => $editingId, 'managePassword' => true])
+                        @endif
                         <div class="mb-3">
                             <label class="form-label">{{ __('common.note') }}</label>
                             <textarea class="form-control" rows="2" wire:model="formNote" maxlength="500"></textarea>

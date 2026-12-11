@@ -66,6 +66,7 @@
     <script src="{{ \App\Support\Asset::url('assets/js/work-group-picker.js') }}"></script>
     <script src="{{ \App\Support\Asset::url('assets/js/report-date.js') }}"></script>
 
+    <script src="{{ \App\Support\Asset::url('assets/js/device-password.js') }}"></script>
     @stack('scripts')
 </body>
 </html>

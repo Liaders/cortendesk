@@ -58,6 +58,9 @@
 
     {{-- Possible duplicates (issue #91): the same machine under another
          RustDesk ID. Each twin gets its facts and the fixes. --}}
+    @if (! $device->trashed())
+        @include('livewire.partials.device-password', ['vaultId' => $device->id, 'managePassword' => false])
+    @endif
     @if ($twins !== [])
         @php $first = $twins[0]['device']; @endphp
         <div class="alert alert-warning" role="status">
