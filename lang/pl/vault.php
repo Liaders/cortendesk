@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Zapisywanie haseł urządzeń z klienta',
     'title' => 'Dostęp do haseł urządzeń',
     'section' => 'Hasło urządzenia',
     'hint' => 'Odczyt pokazuje ikonę hasła. Zarządzanie umożliwia odczyt i zmianę haseł dostępnych urządzeń.',

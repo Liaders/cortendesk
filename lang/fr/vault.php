@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Enregistrer les mots de passe des appareils depuis le client',
     'title' => 'Accès aux mots de passe des appareils',
     'section' => 'Mot de passe de l’appareil',
     'hint' => 'La lecture affiche l’indicateur. La gestion permet de consulter et de modifier les mots de passe des appareils accessibles.',

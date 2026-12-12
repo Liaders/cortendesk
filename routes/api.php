@@ -82,6 +82,8 @@ Route::middleware('auth:client')->group(function () {
     Route::post('/statusdesk/password-confirmations', [DevicePasswordController::class, 'confirm'])->middleware([ProtectDevicePasswords::class, 'throttle:10,1,vault-confirm']);
     Route::post('/statusdesk/password-confirmations/oidc/result', [DevicePasswordController::class, 'result'])->middleware([ProtectDevicePasswords::class, 'throttle:90,1,vault-poll']);
     Route::post('/statusdesk/devices/{id}/saved-password/reveal', [DevicePasswordController::class, 'access'])->middleware([ProtectDevicePasswords::class, 'throttle:60,1,vault-reveal']);
+    Route::get('/statusdesk/devices/{id}/password-policy', [DevicePasswordController::class, 'policy'])->middleware([ProtectDevicePasswords::class, 'throttle:120,1,vault-policy']);
+    Route::post('/statusdesk/devices/{id}/saved-password', [DevicePasswordController::class, 'saveFromClient'])->middleware([ProtectDevicePasswords::class, 'throttle:30,1,vault-save']);
     Route::post('/logout', [ClientAuthController::class, 'logout']);
     Route::post('/currentUser', [ClientAuthController::class, 'currentUser']);
     Route::put('/audit', [AuditController::class, 'note']);

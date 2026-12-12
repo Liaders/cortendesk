@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Guardar contraseñas de dispositivos desde el cliente',
     'title' => 'Acceso a contraseñas de dispositivos',
     'section' => 'Contraseña del dispositivo',
     'hint' => 'Ver muestra el indicador. Gestionar permite leer y modificar las contraseñas de dispositivos accesibles.',

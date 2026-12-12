@@ -57,19 +57,33 @@ class DevicePasswordController extends Controller
         return Vault::reply(['grant' => $grant, 'expires_in' => $remaining, 'expires_at' => $until->utc()->toIso8601ZuluString()]);
     }
 
-    public function access(Request $request, string $id, string $action = 'reveal')
+    private function visibleDevice(Request $request, string $id): Device
     {
-        $web = $request->routeIs('vault.web.*');
         $device = Device::visibleTo($request->user())
-            ->where($web ? 'id' : 'rustdesk_id', $id)->first();
+            ->where($request->routeIs('vault.web.*') ? 'id' : 'rustdesk_id', $id)->first();
         if (! $device) {
             Vault::fail('device_not_found', 404);
         }
-        Vault::check($request->user());
-        if (in_array($action, ['save', 'delete'], true) && ! $request->user()->consoleAllows('device', 'rw')) {
-            Vault::fail('forbidden', 403);
-        }
-        $grant = $web ? $request->session()->get('vault.grant') : $request->header('X-StatusDesk-Password-Grant');
+
+        return $device;
+    }
+
+    public function policy(Request $request, string $id)
+    {
+        $device = $this->visibleDevice($request, $id);
+        $user = $request->user();
+
+        return Vault::reply([
+            'version' => 1,
+            'is_owned' => (string) $device->user_id === (string) $user->getKey(),
+            'can_save' => Vault::canSaveFromClient($user),
+            'can_reveal' => Vault::capabilities($user)['can_reveal'],
+        ]);
+    }
+
+    private function requireGrant(Request $request): void
+    {
+        $grant = $request->routeIs('vault.web.*') ? $request->session()->get('vault.grant') : $request->header('X-StatusDesk-Password-Grant');
         if (! is_string($grant) || strlen($grant) !== 64 || Cache::get('vault:grant:'.hash('sha256', $grant)) !== $this->binding($request)) {
             $methods = $this->methods($request->user());
             if (! $methods) {
@@ -77,6 +91,30 @@ class DevicePasswordController extends Controller
             }
             Vault::fail('confirmation_required', 428, ['methods' => $methods]);
         }
+    }
+
+    public function saveFromClient(Request $request, string $id)
+    {
+        $device = $this->visibleDevice($request, $id);
+        Vault::check($request->user());
+        if (! Vault::canSaveFromClient($request->user())) {
+            Vault::fail('forbidden', 403);
+        }
+        $this->requireGrant($request);
+        $password = $request->isJson() ? $request->json('password') : null;
+        Vault::perform($device, 'save', is_string($password) ? $password : null);
+
+        return Vault::reply(['saved' => true]);
+    }
+
+    public function access(Request $request, string $id, string $action = 'reveal')
+    {
+        $device = $this->visibleDevice($request, $id);
+        Vault::check($request->user());
+        if (in_array($action, ['save', 'delete'], true) && ! $request->user()->consoleAllows('device', 'rw')) {
+            Vault::fail('forbidden', 403);
+        }
+        $this->requireGrant($request);
         $password = $request->input('password');
 
         return Vault::reply(Vault::perform($device, $action, is_string($password) ? $password : null));

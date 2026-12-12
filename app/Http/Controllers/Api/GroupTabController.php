@@ -115,7 +115,7 @@ class GroupTabController extends Controller
                     'note' => (string) $d->note,
                 ])
                 ->all(),
-        ]);
+        ], 200, ['Cache-Control' => 'no-store']);
     }
 
     /** @return array{0:int,1:int} */

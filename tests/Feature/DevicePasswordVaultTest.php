@@ -2,6 +2,7 @@
 
 use App\Models\ClientToken;
 use App\Models\Device;
+use App\Models\DeviceGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DevicePasswordVault;
@@ -27,6 +28,77 @@ function vaultClient(?string $token = null)
 
     return test()->withToken($token ?? test()->token);
 }
+
+it('advertises policy on empty pages and distinguishes ownership from organization access', function () {
+    vaultClient()->getJson('/api/peers?current=2&pageSize=1')->assertOk()
+        ->assertJsonPath('device_passwords.version', 1)->assertJsonPath('device_passwords.policy_version', 1)
+        ->assertJsonPath('data', []);
+    $path = '/api/statusdesk/devices/000123/password-policy';
+    vaultClient()->getJson($path)->assertExactJson(['version' => 1, 'is_owned' => true, 'can_reveal' => true, 'can_save' => false]);
+    $other = User::create(['username' => 'another-owner', 'password' => 'test']);
+    $group = DeviceGroup::create(['name' => 'Accessible organization']);
+    $this->actor->deviceGroups()->attach($group);
+    $this->target->update(['device_group_id' => $group->id, 'user_id' => $other->id]);
+    $this->role->update(['permissions' => ['device' => 'rw', 'device_password' => 'r']]);
+    vaultClient()->getJson($path)->assertExactJson(['version' => 1, 'is_owned' => false, 'can_reveal' => false, 'can_save' => false]);
+    $this->actor->deviceGroups()->detach($group);
+    $hidden = vaultClient()->getJson($path)->assertNotFound()->json();
+    vaultClient()->getJson('/api/statusdesk/devices/absent/password-policy')->assertNotFound()->assertExactJson($hidden);
+    vaultClient()->postJson('/api/statusdesk/devices/000123/saved-password', ['is_owned' => true, 'can_save' => true])->assertNotFound()->assertExactJson($hidden);
+});
+
+it('stores an exact password once, requires both live permissions and binds writes to the confirmed session', function () {
+    $path = '/api/statusdesk/devices/000123/saved-password';
+    $payload = ['password' => "  пароль\t ", 'can_save' => true];
+    vaultClient()->postJson($path, $payload)->assertForbidden();
+    $permissions = ['device' => 'rw', 'device_password' => 'rw', 'device_password_save' => 'rw'];
+    $this->role->update(['permissions' => $permissions]);
+    $group = DeviceGroup::create(['name' => 'Assigned organization']);
+    $this->actor->deviceGroups()->attach($group);
+    $this->target->update(['user_id' => null, 'device_group_id' => $group->id]);
+    vaultClient()->getJson('/api/statusdesk/devices/000123/password-policy')->assertExactJson([
+        'version' => 1, 'is_owned' => false, 'can_save' => true, 'can_reveal' => true,
+    ]);
+    vaultClient()->postJson($path, $payload)->assertStatus(428)->assertJsonPath('error.methods', ['password']);
+    $grant = vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password'])->json('grant');
+    $this->withHeader('X-StatusDesk-Password-Grant', $grant);
+    vaultClient()->postJson($path, [])->assertUnprocessable();
+    $response = vaultClient()->postJson($path, $payload)->assertOk()->assertExactJson(['saved' => true]);
+    expect($response->headers->hasCacheControlDirective('no-store'))->toBeTrue();
+    $cipher = DB::table('device_passwords')->value('ciphertext');
+    vaultClient()->postJson($path, $payload)->assertOk();
+    expect(DB::table('device_passwords')->sole()->ciphertext)->toBe($cipher);
+    vaultClient()->getJson('/api/peers')->assertJsonPath('data.0.has_saved_password', true);
+    vaultClient()->postJson($this->url)->assertJsonPath('password', $payload['password']);
+    $audit = DB::table('console_audits')->where('action', 'device.password.save')->get();
+    expect($audit)->toHaveCount(2)->and($audit->first()->user_id)->toBe($this->actor->id)
+        ->and($audit->toJson())->not->toContain($grant, 'пароль');
+    vaultClient(ClientToken::issue($this->actor)->token)->postJson($path, $payload)->assertStatus(428);
+    $this->role->update(['permissions' => array_merge($permissions, ['device_password_save' => 'none'])]);
+    vaultClient()->postJson($path, $payload)->assertForbidden();
+    $this->role->update(['permissions' => array_merge($permissions, ['device_password' => 'r'])]);
+    vaultClient()->postJson($path, $payload)->assertForbidden();
+    $this->role->update(['permissions' => $permissions]);
+    $this->travel(301)->seconds();
+    vaultClient()->postJson($path, $payload)->assertStatus(428);
+    $this->actor->deviceGroups()->detach($group);
+    vaultClient()->postJson($path, $payload)->assertNotFound();
+});
+
+it('requires a bearer over HTTPS and limits repeated client writes', function () {
+    $base = '/api/statusdesk/devices/000123';
+    $this->get($base.'/password-policy')->assertUnauthorized()->assertJsonPath('error.code', 'unauthenticated');
+    vaultClient()->getJson('http://localhost'.$base.'/password-policy')->assertStatus(503);
+    vaultClient()->postJson('http://localhost'.$base.'/saved-password')->assertStatus(503);
+    $this->travel(61)->seconds();
+    for ($i = 0; $i < 30; $i++) {
+        vaultClient()->postJson($base.'/saved-password')->assertForbidden();
+    }
+    $response = vaultClient()->postJson($base.'/saved-password')->assertStatus(429)
+        ->assertJsonPath('error.code', 'rate_limited')->assertHeader('Retry-After');
+    expect($response->headers->hasCacheControlDirective('no-store'))->toBeTrue();
+    $this->assertDatabaseCount('device_passwords', 0);
+});
 
 it('keeps secrets out of peers and binds reveal to current access, token and time', function () {
     DevicePasswordVault::perform($this->target, 'save', ' secret ');
@@ -70,6 +142,14 @@ it('clones moderator privileges without elevating its members during an upgrade'
     $migration->up();
     $base = $this->role->fresh();
     $privileged = Role::where('name', 'Модератор с доступом к паролям')->sole();
+    $privileged->update(['name' => 'Delegated operators']);
+    $policyMigration = require database_path('migrations/2026_12_12_000001_add_client_password_save_permission.php');
+    $policyMigration->up();
+    expect($base->fresh()->levelFor('device_password_save'))->toBe('none')
+        ->and($privileged->fresh()->levelFor('device_password_save'))->toBe('rw');
+    $privileged->update(['permissions' => array_merge($privileged->fresh()->permissions, ['device_password_save' => 'none'])]);
+    $policyMigration->up();
+    expect($privileged->fresh()->levelFor('device_password_save'))->toBe('none');
     expect($base->levelFor('device_password'))->toBe('r')
         ->and($privileged->levelFor('device_password'))->toBe('rw')
         ->and($privileged->levelFor('device_unassigned'))->toBe('r')
@@ -100,6 +180,9 @@ it('requires a fresh signed authentication for the same SSO account and consumes
         'iss' => 'https://idp.example', 'sub' => $subject, 'auth_time' => now()->timestamp - ($fresh ? 0 : 3600),
     ]]);
     vaultClient()->postJson($this->url)->assertStatus(428)->assertJsonPath('error.methods', ['oidc']);
+    $this->role->update(['permissions' => ['device' => 'rw', 'device_password' => 'rw', 'device_password_save' => 'rw']]);
+    vaultClient()->postJson('/api/statusdesk/devices/000123/saved-password', ['password' => 'pending'])
+        ->assertStatus(428)->assertJsonPath('error.methods', ['oidc']);
     vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password'])->assertStatus(422);
     $start = vaultClient()->postJson($this->confirmUrl, ['method' => 'oidc'])->assertStatus(202)->json();
     $poll = $this->confirmUrl.'/oidc/result';

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Apparaatwachtwoorden vanuit de client opslaan',
     'title' => 'Toegang tot apparaatwachtwoorden',
     'section' => 'Apparaatwachtwoord',
     'hint' => 'Lezen toont het wachtwoordsymbool. Beheren geeft toegang tot de wachtwoorden van toegankelijke apparaten.',

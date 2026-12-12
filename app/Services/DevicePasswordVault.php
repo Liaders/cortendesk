@@ -34,7 +34,7 @@ final class DevicePasswordVault
     {
         $visible = self::enabled() && $user->consoleAllows('device') && $user->consoleAllows('device_password');
 
-        return ['version' => 1, 'can_see_presence' => $visible,
+        return ['version' => 1, 'policy_version' => 1, 'can_see_presence' => $visible,
             'can_reveal' => $visible && $user->consoleAllows('device_password', 'rw'),
             'can_open_device_page' => $visible];
     }
@@ -44,6 +44,11 @@ final class DevicePasswordVault
         if (! self::capabilities($user)['can_reveal']) {
             self::fail('forbidden', 403);
         }
+    }
+
+    public static function canSaveFromClient(User $user): bool
+    {
+        return self::enabled() && $user->consoleAllows('device') && $user->consoleAllows('device_password_save', 'rw');
     }
 
     public static function reply(array $data, int $status = 200): JsonResponse
@@ -67,8 +72,12 @@ final class DevicePasswordVault
                 if ($password === null || $password === '' || strlen($password) > 4096) {
                     self::fail('invalid_request', 422);
                 }
-                $vault->upsert([['device_id' => $device->id, 'ciphertext' => $cipher->encryptString($device->id."\n".$password)]],
-                    ['device_id'], ['ciphertext']);
+                $plain = $device->id."\n".$password;
+                $old = $record->lockForUpdate()->value('ciphertext');
+                if ($old === null || ! hash_equals($cipher->decryptString($old), $plain)) {
+                    $vault->upsert([['device_id' => $device->id, 'ciphertext' => $cipher->encryptString($plain)]],
+                        ['device_id'], ['ciphertext']);
+                }
             } elseif ($action === 'delete') {
                 $record->delete();
             } else {
@@ -86,6 +95,6 @@ final class DevicePasswordVault
             ConsoleAudit::record('device.password.'.$action, 'Device password: '.$action, 'device', (string) $device->id);
 
             return $result;
-        });
+        }, 5);
     }
 }

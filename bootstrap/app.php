@@ -90,6 +90,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->respond(function (Response $response) {
             if (request()->is('api/statusdesk/password-confirmations*', 'api/statusdesk/devices/*/saved-password/reveal',
+                'api/statusdesk/devices/*/password-policy', 'api/statusdesk/devices/*/saved-password',
                 'password-confirmations*', 'devices/*/saved-password/*')) {
                 $status = $response->getStatusCode();
                 $code = $status >= 500 ? 'confirmation_unavailable' : ([401 => 'unauthenticated', 429 => 'rate_limited'][$status] ?? null);

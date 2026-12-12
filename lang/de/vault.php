@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Gerätepasswörter aus dem Client speichern',
     'title' => 'Zugriff auf Gerätepasswörter',
     'section' => 'Gerätepasswort',
     'hint' => 'Lesen zeigt das Passwortsymbol an. Verwalten erlaubt den Zugriff auf Passwörter sichtbarer Geräte.',

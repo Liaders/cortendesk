@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Eszközjelszavak mentése a kliensből',
     'title' => 'Hozzáférés az eszközjelszavakhoz',
     'section' => 'Eszközjelszó',
     'hint' => 'Olvasási joggal látható a jelzés. Kezelési joggal az elérhető eszközök jelszava megtekinthető és módosítható.',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Salvare le password dei dispositivi dal client',
     'title' => 'Accesso alle password dei dispositivi',
     'section' => 'Password del dispositivo',
     'hint' => 'La lettura mostra l’indicatore. La gestione permette di leggere e modificare le password dei dispositivi accessibili.',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Salvar senhas de dispositivos pelo cliente',
     'title' => 'Acesso às senhas dos dispositivos',
     'section' => 'Senha do dispositivo',
     'hint' => 'Visualizar mostra o indicador. Gerenciar permite consultar e alterar as senhas dos dispositivos acessíveis.',

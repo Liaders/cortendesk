@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'client_save' => 'Ukladanie hesiel zariadení z klienta',
     'title' => 'Prístup k heslám zariadení',
     'section' => 'Heslo zariadenia',
     'hint' => 'Čítanie zobrazuje ikonu hesla. Správa umožňuje čítať a meniť heslá dostupných zariadení.',
