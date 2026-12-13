@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => '删除此服务器上的所有设备密码',
     'client_save' => '从客户端保存设备密码',
     'title' => '设备密码访问权限',
     'section' => '设备密码',

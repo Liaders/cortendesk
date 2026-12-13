@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'Az ÖSSZES eszközjelszó törlése ezen a szerveren',
     'client_save' => 'Eszközjelszavak mentése a kliensből',
     'title' => 'Hozzáférés az eszközjelszavakhoz',
     'section' => 'Eszközjelszó',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'Eliminare TUTTE le password dei dispositivi su questo server',
     'client_save' => 'Salvare le password dei dispositivi dal client',
     'title' => 'Accesso alle password dei dispositivi',
     'section' => 'Password del dispositivo',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'Odstrániť VŠETKY heslá zariadení na tomto serveri',
     'client_save' => 'Ukladanie hesiel zariadení z klienta',
     'title' => 'Prístup k heslám zariadení',
     'section' => 'Heslo zariadenia',

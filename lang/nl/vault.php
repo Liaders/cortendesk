@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'ALLE apparaatwachtwoorden op deze server verwijderen',
     'client_save' => 'Apparaatwachtwoorden vanuit de client opslaan',
     'title' => 'Toegang tot apparaatwachtwoorden',
     'section' => 'Apparaatwachtwoord',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'Excluir TODAS as senhas de dispositivos deste servidor',
     'client_save' => 'Salvar senhas de dispositivos pelo cliente',
     'title' => 'Acesso às senhas dos dispositivos',
     'section' => 'Senha do dispositivo',

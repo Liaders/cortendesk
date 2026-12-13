@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'Usuwanie WSZYSTKICH haseł urządzeń na tym serwerze',
     'client_save' => 'Zapisywanie haseł urządzeń z klienta',
     'title' => 'Dostęp do haseł urządzeń',
     'section' => 'Hasło urządzenia',

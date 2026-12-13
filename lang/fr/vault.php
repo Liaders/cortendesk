@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'Supprimer TOUS les mots de passe des appareils de ce serveur',
     'client_save' => 'Enregistrer les mots de passe des appareils depuis le client',
     'title' => 'Accès aux mots de passe des appareils',
     'section' => 'Mot de passe de l’appareil',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'ALLE Gerätepasswörter auf diesem Server löschen',
     'client_save' => 'Gerätepasswörter aus dem Client speichern',
     'title' => 'Zugriff auf Gerätepasswörter',
     'section' => 'Gerätepasswort',

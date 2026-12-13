@@ -80,6 +80,7 @@ Route::middleware('throttle:device-sync')->group(function () {
 // ---- Bearer-token endpoints ---------------------------------------------
 Route::middleware('auth:client')->group(function () {
     Route::post('/statusdesk/password-confirmations', [DevicePasswordController::class, 'confirm'])->middleware([ProtectDevicePasswords::class, 'throttle:10,1,vault-confirm']);
+    Route::post('/statusdesk/saved-passwords/delete-all', [DevicePasswordController::class, 'deleteAll'])->middleware([ProtectDevicePasswords::class, 'throttle:5,1,vault-delete-all']);
     Route::post('/statusdesk/password-confirmations/oidc/result', [DevicePasswordController::class, 'result'])->middleware([ProtectDevicePasswords::class, 'throttle:90,1,vault-poll']);
     Route::post('/statusdesk/devices/{id}/saved-password/reveal', [DevicePasswordController::class, 'access'])->middleware([ProtectDevicePasswords::class, 'throttle:60,1,vault-reveal']);
     Route::get('/statusdesk/devices/{id}/password-policy', [DevicePasswordController::class, 'policy'])->middleware([ProtectDevicePasswords::class, 'throttle:120,1,vault-policy']);

@@ -27,7 +27,7 @@ final class Permissions
 
     /** Console areas a role can grant. Superset of ApiToken::RESOURCES. */
     public const CONSOLE_RESOURCES = [
-        'device', 'device_unassigned', 'device_password', 'device_password_save', 'user', 'group', 'address_book', 'audit', 'strategy', 'setting', 'token',
+        'device', 'device_unassigned', 'device_password', 'device_password_save', 'device_password_delete_all', 'user', 'group', 'address_book', 'audit', 'strategy', 'setting', 'token',
     ];
 
     /** @return array<string,string> level => translated label */
@@ -43,6 +43,7 @@ final class Permissions
             'device_unassigned' => __('unorganized_devices.label'),
             'device_password' => __('vault.title'),
             'device_password_save' => __('vault.client_save'),
+            'device_password_delete_all' => __('vault.delete_all'),
         ];
     }
 

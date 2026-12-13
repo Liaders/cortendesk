@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'delete_all' => 'Delete ALL device passwords on this server',
     'client_save' => 'Save device passwords from the client',
     'title' => 'Access to device passwords', 'section' => 'Device password',
     'hint' => 'View shows the saved-password indicator. Manage also allows reading and managing passwords for accessible devices.',

@@ -8,6 +8,7 @@ use App\Services\DevicePasswordVault as Vault;
 use App\Services\OidcService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Throwable;
@@ -38,6 +39,26 @@ class DevicePasswordController extends Controller
         return $methods;
     }
 
+    private function checkConfirmationPermission(User $user): void
+    {
+        if (! Vault::canDeleteAll($user)) {
+            Vault::check($user);
+        }
+    }
+
+    public function deleteAll(Request $request)
+    {
+        if (! Vault::canDeleteAll($request->user())) {
+            Vault::fail('forbidden', 403);
+        }
+        if (! $request->isJson() || $request->json('confirm') !== true) {
+            Vault::fail('invalid_request', 422);
+        }
+        $this->requireGrant($request, fresh: true);
+
+        return Vault::reply(['deleted_count' => Vault::deleteAll()]);
+    }
+
     private function grant(Request $request, ?int $confirmedAt = null, ?int $expiresAt = null)
     {
         $grant = Str::random(64);
@@ -48,6 +69,9 @@ class DevicePasswordController extends Controller
             Vault::fail('challenge_expired', 410);
         }
         Cache::put('vault:grant:'.hash('sha256', $grant), $this->binding($request), $until);
+        if ($expiresAt === null) {
+            Cache::put('vault:fresh:'.hash('sha256', $grant), $this->binding($request), $until);
+        }
         if ($request->routeIs('vault.web.*')) {
             $request->session()->put('vault.grant', $grant);
 
@@ -78,13 +102,15 @@ class DevicePasswordController extends Controller
             'is_owned' => (string) $device->user_id === (string) $user->getKey(),
             'can_save' => Vault::canSaveFromClient($user),
             'can_reveal' => Vault::capabilities($user)['can_reveal'],
+            ...(Vault::capabilities($user)['can_see_presence']
+                ? ['has_saved_password' => DB::table('device_passwords')->where('device_id', $device->id)->exists()] : []),
         ]);
     }
 
-    private function requireGrant(Request $request): void
+    private function requireGrant(Request $request, bool $fresh = false): void
     {
         $grant = $request->routeIs('vault.web.*') ? $request->session()->get('vault.grant') : $request->header('X-StatusDesk-Password-Grant');
-        if (! is_string($grant) || strlen($grant) !== 64 || Cache::get('vault:grant:'.hash('sha256', $grant)) !== $this->binding($request)) {
+        if (! is_string($grant) || strlen($grant) !== 64 || Cache::get('vault:'.($fresh ? 'fresh' : 'grant').':'.hash('sha256', $grant)) !== $this->binding($request)) {
             $methods = $this->methods($request->user());
             if (! $methods) {
                 Vault::fail('confirmation_unavailable', 503);
@@ -123,7 +149,7 @@ class DevicePasswordController extends Controller
     public function confirm(Request $request)
     {
         $user = $request->user();
-        Vault::check($user);
+        $this->checkConfirmationPermission($user);
         $remember = $request->input('remember_until_end_of_day', false);
         if (! is_bool($remember)) {
             Vault::fail('invalid_request', 422);
@@ -186,7 +212,7 @@ class DevicePasswordController extends Controller
                 $claims = $tokens['signed_claims'];
                 $confirmedAt = $claims['auth_time'] ?? null;
                 $user = User::find($challenge['user']);
-                $ok = $user && $user->is_active && Vault::capabilities($user)['can_reveal']
+                $ok = $user && $user->is_active && (Vault::capabilities($user)['can_reveal'] || Vault::canDeleteAll($user))
                     && $user->oidc_iss === $claims['iss'] && $user->oidc_sub === $claims['sub']
                     && is_int($claims['auth_time'] ?? null) && $claims['auth_time'] >= $challenge['issued']
                     && $claims['auth_time'] <= now()->timestamp;
@@ -207,7 +233,7 @@ class DevicePasswordController extends Controller
 
     public function result(Request $request)
     {
-        Vault::check($request->user());
+        $this->checkConfirmationPermission($request->user());
         $id = $request->input('challenge_id');
         if (! is_string($id) || ! preg_match('/^[a-zA-Z0-9]{48}$/D', $id)) {
             Vault::fail('invalid_request', 422);

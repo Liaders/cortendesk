@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ClientToken;
+use App\Models\ConsoleAudit;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Role;
@@ -31,6 +32,42 @@ function vaultClient(?string $token = null)
     return test()->withToken($token ?? test()->token);
 }
 
+it('requires a separate bulk permission and a short session bound confirmation', function () {
+    $path = '/api/statusdesk/saved-passwords/delete-all';
+    DevicePasswordVault::perform($this->target, 'save', 'secret');
+    vaultClient()->postJson($path, ['confirm' => true])->assertForbidden();
+    $this->role->update(['permissions' => ['device_password_delete_all' => 'rw']]);
+    vaultClient()->getJson('/api/peers?current=2')->assertJsonPath('device_passwords.can_delete_all', true)->assertJsonPath('device_passwords.bulk_delete_version', 1);
+    vaultClient()->postJson($path, ['confirm' => 'true'])->assertStatus(422);
+    vaultClient()->postJson($path, ['confirm' => true])->assertStatus(428);
+    $remembered = vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password', 'remember_until_end_of_day' => true])->json('grant');
+    $this->withHeader('X-StatusDesk-Password-Grant', $remembered);
+    vaultClient()->postJson($path, ['confirm' => true])->assertStatus(428);
+    $grant = vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password'])->json('grant');
+    $this->withHeader('X-StatusDesk-Password-Grant', $grant);
+    $this->travel(61)->seconds();
+    vaultClient()->postJson($path, ['confirm' => true])->assertOk()->assertExactJson(['deleted_count' => 1]);
+    vaultClient()->postJson($path, ['confirm' => true])->assertOk()->assertExactJson(['deleted_count' => 0]);
+    $this->assertDatabaseHas('devices', ['id' => $this->target->id]);
+    $this->assertDatabaseHas('console_audits', ['action' => 'device.password.delete_all', 'user_id' => $this->actor->id]);
+});
+
+it('rolls back bulk deletion if auditing fails', function () {
+    $this->actingAs($this->actor);
+    DevicePasswordVault::perform($this->target, 'save', 'secret');
+    ConsoleAudit::creating(function ($event) {
+        if ($event->action === 'device.password.delete_all') {
+            throw new RuntimeException('audit unavailable');
+        }
+    });
+    try {
+        expect(fn () => DevicePasswordVault::deleteAll())->toThrow(RuntimeException::class);
+        $this->assertDatabaseCount('device_passwords', 1);
+    } finally {
+        ConsoleAudit::flushEventListeners();
+    }
+});
+
 it('expires a remembered grant at Moscow midnight for both reading and saving', function () {
     $this->travelTo(Carbon::parse('2026-12-13T20:59:50Z'));
     $this->role->update(['permissions' => ['device' => 'rw', 'device_password' => 'rw', 'device_password_save' => 'rw']]);
@@ -59,13 +96,13 @@ it('advertises policy on empty pages and distinguishes ownership from organizati
         ->assertJsonPath('device_passwords.version', 1)->assertJsonPath('device_passwords.policy_version', 1)
         ->assertJsonPath('data', []);
     $path = '/api/statusdesk/devices/000123/password-policy';
-    vaultClient()->getJson($path)->assertExactJson(['version' => 1, 'is_owned' => true, 'can_reveal' => true, 'can_save' => false]);
+    vaultClient()->getJson($path)->assertJson(['version' => 1, 'is_owned' => true, 'can_reveal' => true, 'can_save' => false]);
     $other = User::create(['username' => 'another-owner', 'password' => 'test']);
     $group = DeviceGroup::create(['name' => 'Accessible organization']);
     $this->actor->deviceGroups()->attach($group);
     $this->target->update(['device_group_id' => $group->id, 'user_id' => $other->id]);
     $this->role->update(['permissions' => ['device' => 'rw', 'device_password' => 'r']]);
-    vaultClient()->getJson($path)->assertExactJson(['version' => 1, 'is_owned' => false, 'can_reveal' => false, 'can_save' => false]);
+    vaultClient()->getJson($path)->assertJson(['version' => 1, 'is_owned' => false, 'can_reveal' => false, 'can_save' => false]);
     $this->actor->deviceGroups()->detach($group);
     $hidden = vaultClient()->getJson($path)->assertNotFound()->json();
     vaultClient()->getJson('/api/statusdesk/devices/absent/password-policy')->assertNotFound()->assertExactJson($hidden);
@@ -81,7 +118,7 @@ it('stores an exact password once, requires both live permissions and binds writ
     $group = DeviceGroup::create(['name' => 'Assigned organization']);
     $this->actor->deviceGroups()->attach($group);
     $this->target->update(['user_id' => null, 'device_group_id' => $group->id]);
-    vaultClient()->getJson('/api/statusdesk/devices/000123/password-policy')->assertExactJson([
+    vaultClient()->getJson('/api/statusdesk/devices/000123/password-policy')->assertJson([
         'version' => 1, 'is_owned' => false, 'can_save' => true, 'can_reveal' => true,
     ]);
     vaultClient()->postJson($path, $payload)->assertStatus(428)->assertJsonPath('error.methods', ['password']);

@@ -35,6 +35,7 @@ final class DevicePasswordVault
         $visible = self::enabled() && $user->consoleAllows('device') && $user->consoleAllows('device_password');
 
         return ['version' => 1, 'policy_version' => 1, 'remember_until_end_of_day_supported' => true, 'can_see_presence' => $visible,
+            'bulk_delete_version' => 1, 'can_delete_all' => self::canDeleteAll($user),
             'can_reveal' => $visible && $user->consoleAllows('device_password', 'rw'),
             'can_open_device_page' => $visible];
     }
@@ -44,6 +45,28 @@ final class DevicePasswordVault
         if (! self::capabilities($user)['can_reveal']) {
             self::fail('forbidden', 403);
         }
+    }
+
+    public static function canDeleteAll(User $user): bool
+    {
+        return self::enabled() && $user->consoleAllows('device_password_delete_all', 'rw');
+    }
+
+    public static function lockWrites(): void
+    {
+        // A write acquires the SQLite database lock and the SQL row lock on other drivers.
+        DB::table('password_vault_lock')->where('id', 1)->update(['version' => DB::raw('1 - version')]);
+    }
+
+    public static function deleteAll(): int
+    {
+        return DB::transaction(function () {
+            self::lockWrites();
+            $count = DB::table('device_passwords')->delete();
+            ConsoleAudit::record('device.password.delete_all', 'All device passwords on this server; deleted: '.$count, 'server');
+
+            return $count;
+        }, 5);
     }
 
     public static function canSaveFromClient(User $user): bool
@@ -64,6 +87,9 @@ final class DevicePasswordVault
     public static function perform(Device $device, string $action, #[\SensitiveParameter] ?string $password): array
     {
         return DB::transaction(function () use ($device, $action, $password) {
+            if (in_array($action, ['save', 'delete'], true)) {
+                self::lockWrites();
+            }
             $vault = DB::table('device_passwords');
             $record = (clone $vault)->where('device_id', $device->id);
             $cipher = new Encrypter(self::key(), 'aes-256-gcm');
