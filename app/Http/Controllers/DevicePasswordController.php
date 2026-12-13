@@ -38,11 +38,11 @@ class DevicePasswordController extends Controller
         return $methods;
     }
 
-    private function grant(Request $request, ?int $confirmedAt = null)
+    private function grant(Request $request, ?int $confirmedAt = null, ?int $expiresAt = null)
     {
         $grant = Str::random(64);
         $confirmedAt ??= now()->timestamp;
-        $until = now()->setTimestamp($confirmedAt + 300);
+        $until = now()->setTimestamp($expiresAt ?? $confirmedAt + 300);
         $remaining = $until->timestamp - now()->timestamp;
         if ($remaining <= 0) {
             Vault::fail('challenge_expired', 410);
@@ -124,6 +124,12 @@ class DevicePasswordController extends Controller
     {
         $user = $request->user();
         Vault::check($user);
+        $remember = $request->input('remember_until_end_of_day', false);
+        if (! is_bool($remember)) {
+            Vault::fail('invalid_request', 422);
+        }
+        // Fix the deadline at confirmation start, including OIDC across midnight.
+        $expiresAt = $remember ? now('Europe/Moscow')->addDay()->startOfDay()->timestamp : null;
         $method = $request->input('method');
         if (! in_array($method, $this->methods($user), true)) {
             Vault::fail('invalid_request', 422);
@@ -134,13 +140,14 @@ class DevicePasswordController extends Controller
                 Vault::fail('invalid_credentials', 403);
             }
 
-            return $this->grant($request);
+            return $this->grant($request, expiresAt: $expiresAt);
         }
 
         $id = Str::random(48);
         Cache::put('vault:challenge:'.$id, [
             'user' => $user->id, 'binding' => $this->binding($request),
             'issued' => now()->timestamp, 'status' => 'pending',
+            'expires_at' => $expiresAt,
         ], 180);
 
         return Vault::reply(['challenge_id' => $id, 'browser_url' => route('vault.start', $id),
@@ -220,7 +227,7 @@ class DevicePasswordController extends Controller
                 Vault::fail('confirmation_failed', 403);
             }
 
-            return $this->grant($request, $challenge['confirmed_at']);
+            return $this->grant($request, $challenge['confirmed_at'], $challenge['expires_at'] ?? null);
         });
     }
 }

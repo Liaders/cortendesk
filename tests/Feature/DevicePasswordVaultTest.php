@@ -7,7 +7,9 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\DevicePasswordVault;
 use App\Services\OidcService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 
@@ -28,6 +30,29 @@ function vaultClient(?string $token = null)
 
     return test()->withToken($token ?? test()->token);
 }
+
+it('expires a remembered grant at Moscow midnight for both reading and saving', function () {
+    $this->travelTo(Carbon::parse('2026-12-13T20:59:50Z'));
+    $this->role->update(['permissions' => ['device' => 'rw', 'device_password' => 'rw', 'device_password_save' => 'rw']]);
+    $result = vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password', 'remember_until_end_of_day' => true])
+        ->assertOk()->assertJsonPath('expires_in', 10)->assertJsonPath('expires_at', '2026-12-13T21:00:00Z')->json();
+    $this->withHeader('X-StatusDesk-Password-Grant', $result['grant']);
+    $path = '/api/statusdesk/devices/000123/saved-password';
+    vaultClient()->postJson($path, ['password' => 'secret'])->assertOk();
+    $this->travel(9)->seconds();
+    vaultClient()->postJson($this->url)->assertOk();
+    $this->travel(1)->seconds();
+    vaultClient()->postJson($this->url)->assertStatus(428);
+    vaultClient()->postJson($path, ['password' => 'new'])->assertStatus(428);
+});
+
+it('retains the default lifetime and validates the optional flag strictly', function () {
+    foreach ([null, 'true', 1, []] as $value) {
+        vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password', 'remember_until_end_of_day' => $value])->assertStatus(422);
+    }
+    vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password', 'remember_until_end_of_day' => false])->assertJsonPath('expires_in', 300);
+    vaultClient()->getJson('/api/peers?current=2')->assertJsonPath('device_passwords.remember_until_end_of_day_supported', true);
+});
 
 it('advertises policy on empty pages and distinguishes ownership from organization access', function () {
     vaultClient()->getJson('/api/peers?current=2&pageSize=1')->assertOk()
@@ -184,7 +209,9 @@ it('requires a fresh signed authentication for the same SSO account and consumes
     vaultClient()->postJson('/api/statusdesk/devices/000123/saved-password', ['password' => 'pending'])
         ->assertStatus(428)->assertJsonPath('error.methods', ['oidc']);
     vaultClient()->postJson($this->confirmUrl, ['method' => 'password', 'password' => 'local-password'])->assertStatus(422);
-    $start = vaultClient()->postJson($this->confirmUrl, ['method' => 'oidc'])->assertStatus(202)->json();
+    $start = vaultClient()->postJson($this->confirmUrl, ['method' => 'oidc', 'remember_until_end_of_day' => true])->assertStatus(202)->json();
+    $deadline = now('Europe/Moscow')->addDay()->startOfDay()->timestamp;
+    expect(Cache::get('vault:challenge:'.$start['challenge_id'])['expires_at'])->toBe($deadline);
     $poll = $this->confirmUrl.'/oidc/result';
     $body = ['challenge_id' => $start['challenge_id']];
     vaultClient()->postJson($poll, $body)->assertStatus(202);
@@ -194,7 +221,10 @@ it('requires a fresh signed authentication for the same SSO account and consumes
     parse_str(parse_url($location, PHP_URL_QUERY), $params);
     expect($params['max_age'])->toBe('0');
     $this->get('/password-confirmations/oidc/callback?state='.$params['state'].'&code=test')->assertStatus($allowed ? 200 : 403);
-    vaultClient()->postJson($poll, $body)->assertStatus($allowed ? 200 : 403);
+    $result = vaultClient()->postJson($poll, $body)->assertStatus($allowed ? 200 : 403);
+    if ($allowed) {
+        expect($result->json('expires_in'))->toBe($deadline - now()->timestamp);
+    }
     vaultClient()->postJson($poll, $body)->assertStatus(410);
 })->with([[true, 'operator-sub', true], [false, 'operator-sub', false], [true, 'different-sub', false]]);
 

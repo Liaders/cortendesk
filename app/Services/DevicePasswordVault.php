@@ -34,7 +34,7 @@ final class DevicePasswordVault
     {
         $visible = self::enabled() && $user->consoleAllows('device') && $user->consoleAllows('device_password');
 
-        return ['version' => 1, 'policy_version' => 1, 'can_see_presence' => $visible,
+        return ['version' => 1, 'policy_version' => 1, 'remember_until_end_of_day_supported' => true, 'can_see_presence' => $visible,
             'can_reveal' => $visible && $user->consoleAllows('device_password', 'rw'),
             'can_open_device_page' => $visible];
     }
