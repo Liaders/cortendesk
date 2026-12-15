@@ -29,6 +29,8 @@
     </style>
     @if ($workspace)
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <link rel="stylesheet" href="{{ \App\Support\Asset::url('statusdesk-catalog.css') }}">
+        <script defer src="{{ \App\Support\Asset::url('statusdesk-catalog.js') }}"></script>
         <link rel="stylesheet" href="{{ \App\Support\Asset::url('statusdesk-session.css') }}">
         <script defer src="{{ \App\Support\Asset::url('statusdesk-session.js') }}"></script>
     @endif

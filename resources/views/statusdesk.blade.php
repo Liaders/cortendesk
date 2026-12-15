@@ -8,11 +8,13 @@
 <title>StatusDesk Web</title>
 <link rel="stylesheet" href="/assets/vendor/remixicon/remixicon.css">
 <link rel="stylesheet" href="{{ \App\Support\Asset::url('statusdesk.css') }}">
+<link rel="stylesheet" href="{{ \App\Support\Asset::url('statusdesk-catalog.css') }}">
+<script defer src="{{ \App\Support\Asset::url('statusdesk-catalog.js') }}"></script>
 <script defer src="{{ \App\Support\Asset::url('statusdesk.js') }}"></script>
 </head>
 <body data-account="{{ $operator->id }}">
 <header>
-<button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-logo.png" alt="StatusDesk" width="91" height="43"><span>Web</span></button>
+<button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-web.png" alt="StatusDesk Web" width="140" height="43"></button>
 <div id="tabs"></div><button id="windows" aria-label="Окна"><i class="ri-window-2-line"></i><b></b></button>
 <a class="avatar" href="/account" title="{{ $operator->displayName() }}">{{ mb_strtoupper(mb_substr($operator->displayName(),0,1)) }}</a>
 </header>
@@ -37,6 +39,7 @@
 </div>
 <div id="sessions"></div>
 <dialog id="menu"></dialog>
+<dialog id="editor" class="sd-dialog"></dialog>
 <dialog id="work-picker"></dialog>
 <dialog id="auth"><form id="verify">
 <h2>Подтвердите личность</h2>

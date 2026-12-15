@@ -1,12 +1,16 @@
 <?php
 
+use App\Models\AddressBook;
 use App\Models\AuditConnection;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\SessionWorkGroups;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     config(['cortendesk.native_webclient' => true, 'device-passwords.key' => 'base64:'.base64_encode(random_bytes(32))]);
@@ -110,4 +114,44 @@ it('pages visible devices without repeating the cursor or exposing presence to o
     $this->getJson('/web/devices?after='.$first->json('after'))->assertOk()
         ->assertJsonCount(1, 'devices')->assertJsonPath('devices.0.id', '2150')->assertJsonPath('after', null);
     $this->postJson('/devices/'.$this->target->id.'/saved-password/connect', ['check' => true])->assertForbidden();
+});
+
+it('shows only permitted books and safe entry metadata', function () {
+    $this->role->update(['permissions' => ['device' => 'r', 'address_book' => 'r']]);
+    $this->actor->refresh();
+    $other = User::create(['username' => 'other', 'password' => 'test', 'is_active' => true]);
+    $personal = AddressBook::personalFor($this->actor);
+    $private = AddressBook::personalFor($other);
+    $shared = AddressBook::create(['name' => 'Shared', 'owner_user_id' => $other->id, 'is_personal' => false]);
+    $rule = $shared->rules()->create(['subject_type' => 'user', 'subject_id' => $this->actor->id, 'permission' => 1]);
+    $shared->entries()->create(['rustdesk_id' => '000321', 'password_enc' => 'private-payload', 'alias' => 'Desk']);
+    $this->actingAs($this->actor, 'web')->getJson('/web/books')->assertOk()->assertJsonCount(2, 'books')->assertJsonPath('books.0.id', $personal->id);
+    $this->getJson('/web/books/'.$private->id)->assertNotFound();
+    $this->getJson('/web/books/'.$shared->id)->assertOk()->assertJsonPath('entries.0.id', '000321')->assertDontSee('private-payload')->assertJsonMissingPath('entries.0.hash');
+    $rule->delete();
+    $this->getJson('/web/books/'.$shared->id)->assertNotFound();
+});
+
+it('edits an alias and attaches a second organization without moving the primary', function () {
+    $main = DeviceGroup::create(['name' => 'Main']);
+    $this->target->update(['device_group_id' => $main->id]);
+    $extra = DeviceGroup::create(['name' => 'Another']);
+    $this->actor->deviceGroups()->attach($extra);
+    $this->actingAs($this->actor, 'web')->putJson('/web/devices/000123/alias', ['alias' => 'Alias'])->assertOk();
+    $this->postJson('/web/devices/000123/organization', ['group_id' => $extra->id, 'request_id' => (string) Str::uuid()])->assertOk();
+    expect($this->target->fresh()->alias)->toBe('Alias');
+    expect($this->target->fresh()->device_group_id)->toBe($main->id);
+    expect($this->target->fresh()->workGroups->modelKeys())->toBe([$extra->id]);
+    $this->target->update(['user_id' => null]);
+    $this->putJson('/web/devices/000123/alias', ['alias' => 'x'])->assertNotFound();
+});
+
+it('looks up INN via the registry for authorized web editors only', function () {
+    $data = ['inn' => '7707083893', 'device_id' => '000123'];
+    $this->actingAs($this->actor, 'web')->postJson('/web/inn-lookup', $data)->assertForbidden();
+    $this->role->update(['permissions' => ['device' => 'rw', 'group' => 'rw']]);
+    $this->actor->refresh();
+    Setting::put('dadata_api_token', encrypt('test-key', false));
+    Http::fake(['*' => Http::response(['suggestions' => [['value' => 'Example']]])]);
+    $this->postJson('/web/inn-lookup', $data)->assertOk()->assertJsonPath('suggestions.0.name','Example')->assertDontSee('test-key');
 });

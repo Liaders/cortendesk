@@ -27,6 +27,9 @@
 #rd-root:not([data-state='streaming']) .sd-handle {
     display: none;
 }
+#rd-root:not([data-state='streaming']) #rd-toolbar {
+    display: none;
+}
 .rd-brand .rd-wordmark,
 .rd-tb-brandtext,
 #rd-btn-chat,
@@ -37,15 +40,16 @@
 .rd-brand .rd-logo,
 .rd-tb-brand img {
     object-fit: contain;
-    background: #15161a;
-    border-radius: 6px;
-    padding: 4px;
-    width: 98px;
-    height: 46px;
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+    filter: none;
+    width: 110px;
+    height: auto;
 }
 .rd-brand .rd-logo {
-    width: 128px;
-    height: 63px;
+    width: min(212px, 60vw);
+    height: auto;
 }
 #rd-toolbar {
     background: #15161b;
@@ -175,100 +179,6 @@
 }
 #rd-root.sd-missing .sd-grip {
     color: #ffce60 !important;
-}
-#rd-root .sd-dialog {
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    box-sizing: border-box;
-    width: min(410px, 94vw);
-    max-height: 88dvh;
-    overflow: auto;
-    padding: 20px;
-    border: 1px solid #393c46;
-    border-radius: 16px;
-    background: #1b1c22;
-    color: white;
-    font:
-        15px/1.45 'Segoe UI',
-        sans-serif;
-    box-shadow: 0 14px 40px #0006;
-    user-select: text;
-    overscroll-behavior: contain;
-}
-.sd-dialog::backdrop {
-    background: #0009;
-}
-.sd-dialog h2 {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin: 0 0 10px;
-    font-size: 18px;
-}
-.sd-dialog p {
-    color: #bfc2ce;
-    font-size: 14px;
-}
-.sd-dialog button,
-.sd-dialog label,
-.sd-dialog input:not([type='checkbox']) {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 10px;
-    box-sizing: border-box;
-    font: inherit;
-    gap: 8px;
-    color: inherit;
-    text-align: left;
-    background: none;
-    border: 0;
-    border-radius: 7px;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-    min-height: 42px;
-}
-.sd-dialog button:hover {
-    background: #ffffff10;
-}
-.sd-dialog button.sd-x {
-    width: auto;
-    font-size: 22px;
-    padding: 0 8px;
-}
-.sd-dialog button.sd-primary {
-    background: #e57013;
-    font-weight: 600;
-    justify-content: center;
-}
-.sd-dialog button.sd-active {
-    color: #ff9a43;
-}
-.sd-dialog button.sd-end {
-    color: #ff9999;
-}
-.sd-dialog input:not([type='checkbox']) {
-    background: #111217;
-    border: 1px solid #484a54;
-    cursor: text;
-    margin: 8px 0;
-    font-size: 16px;
-}
-.sd-list {
-    max-height: 36dvh;
-    overflow: auto;
-    overscroll-behavior: contain;
-    margin: 8px 0;
-}
-.sd-list input {
-    accent-color: #ff8526;
-}
-.sd-dialog .sd-error {
-    color: #ffbf65;
-}
-.sd-error:empty {
-    display: none;
 }
 @media (max-width: 670px) {
     #rd-toolbar :is(.rd-island-sep, .rd-tb-brand, .rd-tb-user) {

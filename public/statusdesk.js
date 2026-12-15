@@ -2,20 +2,22 @@
 const $ = (id) => document.getElementById(id);
 const account = document.body.dataset.account;
 const sections = {
-    recent: ['Недавние', 'history'],
-    favorites: ['Избранное', 'star'],
-    devices: ['Доступные устройства', 'computer'],
+    books: ['Адресная книга', 'contacts-book'],
     groups: ['Организации', 'building'],
     people: ['Коллеги', 'team'],
     fresh: ['Новые', 'notification-3'],
+    recent: ['Недавние', 'history'],
+    devices: ['Доступные устройства', 'computer'],
     extra: ['Ещё', 'more'],
 };
-let section = 'devices',
+let section = 'groups',
     group = null,
     rows = [],
     limit = 48,
     loading = false,
     canReveal = false,
+    canEdit = false,
+    canBooks = false,
     offset = 0,
     toastTimer;
 const frames = new Map();
@@ -86,16 +88,49 @@ const format = (id) => id.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const lower = (s) => String(s ?? '').toLocaleLowerCase('ru');
 const fresh = (d) =>
     d.created && d.created <= offset + Date.now() / 1000 && d.created >= offset + Date.now() / 1000 - 86400;
+let bookList = [],
+    bookEntries = [],
+    bookVersion = 0,
+    bookError = '';
+async function loadBooks() {
+    const request = ++bookVersion;
+    bookError = '';
+    if (section !== 'books' || group?.id === 'favorites' || !canBooks) return;
+    try {
+        if (!group) {
+            const result = await webRequest('books');
+            if (request === bookVersion) bookList = result.books;
+        } else {
+            const selected = group.id,
+                all = [];
+            let after = 0;
+            do {
+                const page = await webRequest('books/' + selected + '?after=' + after);
+                if (request !== bookVersion) return;
+                all.push(...page.entries);
+                after = page.after;
+            } while (after);
+            bookEntries = all;
+        }
+    } catch {
+        if (request !== bookVersion) return;
+        bookList = [];
+        bookEntries = [];
+        bookError = 'Не удалось загрузить адресную книгу';
+    }
+    if (request === bookVersion) render();
+}
 function choose(key, detail = null) {
     if (key === 'extra')
         return options('Ещё', [
-            ['Избранное', () => choose('favorites'), 'star'],
-            ['Коллеги', () => choose('people'), 'team'],
+            ['Избранное', () => choose('books', { id: 'favorites', name: 'Избранное' }), 'star'],
             ['Настройки', () => location.assign('/account'), 'settings-3'],
             ['Выйти', () => document.querySelector('aside form').requestSubmit(), 'logout-box'],
         ]);
     section = key;
     group = detail;
+    bookEntries = [];
+    loadBooks();
     limit = 48;
     $('search').value = '';
     document.querySelector('main').scrollTop = 0;
@@ -105,13 +140,13 @@ function navigation() {
     const n = rows.filter(fresh).length;
     for (const [bar, keys] of [
         ['nav', Object.keys(sections).slice(0, -1)],
-        ['bottom', ['recent', 'devices', 'groups', 'fresh', 'extra']],
+        ['bottom', Object.keys(sections).slice(0, -1)],
     ]) {
         $(bar).replaceChildren(
             ...keys.map((k) => {
                 const [label, symbol] = sections[k];
                 const btn = button(
-                    bar === 'bottom' && k === 'devices' ? 'Устройства' : label,
+                    bar === 'bottom' ? { books: 'Книга', devices: 'Устройства' }[k] || label : label,
                     () => choose(k),
                     symbol,
                 );
@@ -132,7 +167,7 @@ function card(d) {
     open.replaceChildren();
     const id = node('strong', format(d.id)),
         dot = node('span', '', 'dot');
-    dot.title = d.online ? 'В сети' : 'Не в сети';
+    dot.title = !d.row ? 'Статус неизвестен' : d.online ? 'В сети' : 'Не в сети';
     id.prepend(dot);
     const info = node('div', '', 'info'),
         name = node('span', d.name);
@@ -148,7 +183,14 @@ function card(d) {
                 ios: 'apple-fill',
             }[d.platform] || 'computer-line'),
     );
-    name.append(node('small', group && section === 'groups' ? group.name : d.primary || 'Без организации'));
+    name.append(
+        node(
+            'small',
+            group && section === 'groups'
+                ? group.name
+                : d.primary || (d.row ? 'Без организации' : group?.name),
+        ),
+    );
     info.append(os, name);
     open.append(id, info);
     const actions = node('div', '', 'actions');
@@ -160,15 +202,25 @@ function card(d) {
     const context = () =>
         options(d.name, [
             ['Подключиться', () => launch(d), 'computer'],
-            [
-                fav.has(d.row) ? 'Убрать из избранного' : 'В избранное',
-                () => {
-                    if (!fav.delete(d.row)) fav.add(d.row);
-                    save('favorites', [...fav]);
-                    render();
-                },
-                'star',
-            ],
+            ...(d.row && canEdit
+                ? [
+                      ['Изменить псевдоним', () => editDevice(d, 'alias'), 'edit'],
+                      ['Назначить организацию', () => editDevice(d, 'organization'), 'building'],
+                  ]
+                : []),
+            ...(d.row
+                ? [
+                      [
+                          fav.has(d.row) ? 'Убрать из избранного' : 'В избранное',
+                          () => {
+                              if (!fav.delete(d.row)) fav.add(d.row);
+                              save('favorites', [...fav]);
+                              render();
+                          },
+                          'star',
+                      ],
+                  ]
+                : []),
             [
                 'Копировать ID',
                 async () => {
@@ -181,11 +233,15 @@ function card(d) {
                 },
                 'file-copy',
             ],
-            [
-                'Открыть устройство в веб-панели',
-                () => window.open('/devices/' + d.row, '_blank', 'noopener'),
-                'external-link',
-            ],
+            ...(d.row
+                ? [
+                      [
+                          'Открыть устройство в веб-панели',
+                          () => window.open('/devices/' + d.row, '_blank', 'noopener'),
+                          'external-link',
+                      ],
+                  ]
+                : []),
         ]);
     actions.append(button('Действия', context, 'more', true));
     el.oncontextmenu = (e) => {
@@ -197,7 +253,7 @@ function card(d) {
 }
 function render() {
     navigation();
-    const directory = ['groups', 'people'].includes(section),
+    const directory = ['groups', 'people', 'books'].includes(section),
         listing = directory && !group;
     const entries = (d) => (section === 'people' ? (d.owner ? [d.owner] : []) : d.groups);
     const q = lower($('search').value.trim()),
@@ -205,13 +261,20 @@ function render() {
     $('title').textContent = sections[section][0];
     $('filter').replaceChildren();
     $('search').placeholder = listing
-        ? section === 'people'
-            ? 'Поиск сотрудников'
-            : 'Название или ИНН'
+        ? section === 'books'
+            ? 'Поиск книг'
+            : section === 'people'
+              ? 'Поиск сотрудников'
+              : 'Название или ИНН'
         : 'Поиск устройств';
     if (group) $('filter').append(button(group.name, () => choose(section), 'arrow-left'));
     let data = [];
-    if (listing) {
+    if (section === 'books' && listing) {
+        data = [
+            ...(canBooks ? bookList : []),
+            { id: 'favorites', name: 'Избранное', count: rows.filter((d) => fav.has(d.row)).length },
+        ].filter((b) => matches(b.name));
+    } else if (listing) {
         const map = new Map();
         for (const d of rows)
             for (const item of entries(d)) {
@@ -222,11 +285,27 @@ function render() {
             .filter((g) => matches(g.name) || matches(g.inn))
             .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     } else {
-        data = rows.filter(
+        let source = rows;
+        if (section === 'books' && group.id !== 'favorites') {
+            const visible = new Map(rows.map((d) => [d.id, d]));
+            source = canBooks
+                ? bookEntries.map((entry) => {
+                      const device = visible.get(entry.id);
+                      return {
+                          groups: [],
+                          ...device,
+                          id: entry.id,
+                          name: entry.alias || device?.name || entry.hostname || entry.id,
+                          platform: device?.platform || entry.platform,
+                      };
+                  })
+                : [];
+        }
+        data = source.filter(
             (d) =>
-                (!group || entries(d).some((g) => g.id === group.id)) &&
+                (!group || section === 'books' || entries(d).some((g) => g.id === group.id)) &&
                 (section !== 'fresh' || fresh(d)) &&
-                (section !== 'favorites' || fav.has(d.row)) &&
+                (group?.id !== 'favorites' || fav.has(d.row)) &&
                 (section !== 'recent' || recent.includes(d.row)) &&
                 (matches(d.name) ||
                     matches(d.id) ||
@@ -246,10 +325,11 @@ function render() {
         ...data.slice(0, limit).map((d) => {
             if (!listing) return card(d);
             const item = button(d.name + ' · ' + d.count, () => choose(section, d), sections[section][1]);
-            item.className = 'card';
+            item.className = 'card directory';
             return item;
         }),
     );
+    if (section === 'books' && bookError) $('filter').append(node('small', bookError));
     if (!data.length)
         $('grid').append(node('small', loading ? 'Загрузка…' : q ? 'Ничего не найдено' : 'Здесь пока пусто'));
     $('more').hidden = data.length <= limit;
@@ -279,14 +359,21 @@ async function refresh() {
             }
             devices.push(...page.devices);
             canReveal = page.canReveal;
+            canEdit = page.canEdit;
+            canBooks = page.canBooks;
             offset = page.now - Date.now() / 1000;
             after = page.after;
         } while (after);
         rows = devices;
+        if (section === 'books') await loadBooks();
         $('health').textContent = 'Сервер доступен';
         $('health').className = 'online';
     } catch {
         rows = [];
+        bookVersion++;
+        bookList = [];
+        bookEntries = [];
+        canBooks = canEdit = false;
         canReveal = false;
         $('health').textContent = 'Ошибка загрузки';
         $('health').className = '';
@@ -307,11 +394,14 @@ $('more').onclick = () => {
     render();
 };
 $('layout').onclick = () => {
-    $('layout').replaceChildren(icon($('grid').classList.toggle('list') ? 'grid' : 'list-check'));
+    const list = $('grid').classList.toggle('list');
+    $('layout').replaceChildren(node('i', '', list ? 'ri-grid-line' : 'ri-list-check'));
+    $('layout').title = list ? 'Показать карточками' : 'Показать списком';
 };
 
 let active = null;
 function show(id = null) {
+    $('toast').hidden = true;
     active = id;
     $('home').hidden = id !== null;
     $('sessions').hidden = id === null;
@@ -346,7 +436,20 @@ function removeSession(key) {
     frames.get(key).remove();
     frames.delete(key);
     show(active === key ? null : active);
+    if (!active) refresh();
 }
+window.addEventListener('message', (event) => {
+    if (event.origin !== location.origin || event.data !== 'statusdesk:disconnected') return;
+    for (const [key, frame] of frames)
+        if (event.source === frame.contentWindow) {
+            removeSession(key);
+            return;
+        }
+});
+document.querySelector('header .avatar').onclick = (e) => {
+    e.preventDefault();
+    choose('extra');
+};
 $('brand').onclick = () => show();
 $('windows').onclick = () =>
     options('Окна', [
@@ -461,6 +564,119 @@ $('connect').onsubmit = (e) => {
     launch(rows.find((d) => d.id === id) || { id, name: id });
     input.value = '';
 };
+async function webRequest(path, body, method = body ? 'POST' : 'GET') {
+    const response = await fetch('/web/' + path, {
+        method,
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw Object.assign(Error(), { status: response.status });
+    return response.json();
+}
+async function editDevice(d, mode) {
+    const dialog = $('editor'),
+        notice = node('p', '', 'sd-error'),
+        id = encodeURIComponent(d.id);
+    let version = 0;
+    const isCurrent = () => dialog.open && dialog.contains(notice);
+    function display(title, ...nodes) {
+        version++;
+        notice.textContent = '';
+        const heading = node('h2', title);
+        const close = button('×', () => dialog.close());
+        close.className = 'sd-x';
+        heading.append(close);
+        dialog.replaceChildren(heading, node('small', d.name + ' · ' + format(d.id)), ...nodes, notice);
+        if (!dialog.open) dialog.showModal();
+    }
+    function fail(e) {
+        notice.textContent =
+            {
+                403: 'Недостаточно прав',
+                404: 'Устройство недоступно',
+                422: 'Проверьте данные. Возможно, организация уже существует.',
+                429: 'Повторите попытку позже.',
+            }[e.status] || 'Не удалось выполнить запрос';
+    }
+    function submit(text, fn) {
+        const b = button(text, async () => {
+            b.disabled = true;
+            try {
+                await fn();
+                if (isCurrent()) dialog.close();
+                notify('Сохранено');
+                await refresh();
+            } catch (e) {
+                fail(e);
+            } finally {
+                b.disabled = false;
+            }
+        });
+        b.className = 'sd-primary';
+        return b;
+    }
+    if (mode === 'alias') {
+        const alias = node('input');
+        alias.placeholder = 'Псевдоним устройства';
+        alias.maxLength = 255;
+        alias.value = d.alias || '';
+        const save = submit('Сохранить', () =>
+            webRequest('devices/' + id + '/alias', { alias: alias.value.trim() }, 'PUT'),
+        );
+        alias.onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.isComposing) save.click();
+        };
+        display('Изменить псевдоним', alias, save);
+        alias.select();
+        return;
+    }
+    display('Назначить организацию', node('p', 'Загрузка…'));
+    try {
+        const state = await webRequest('organizations/' + id + '?pageSize=1');
+        if (!isCurrent()) return;
+        const job = { keys: { peer: d.id }, state };
+        function confirmChoice(job, g) {
+            const request_id = crypto.randomUUID();
+            display(
+                'Назначить организацию',
+                node('strong', g.name),
+                node(
+                    'p',
+                    state.bindings.length
+                        ? 'Организация будет добавлена для учёта времени. Основная организация сохранится.'
+                        : 'Устройство станет основным устройством организации.',
+                ),
+                submit('Назначить', () =>
+                    webRequest('devices/' + id + '/organization', { group_id: g.id, request_id }),
+                ),
+                button('Назад', open),
+            );
+        }
+        function open() {
+            window.statusDeskCatalog({
+                job,
+                api: webRequest,
+                display,
+                notice,
+                fail,
+                getVersion: () => version,
+                isCurrent,
+                picker: () => dialog.close(),
+                confirmChoice,
+            });
+        }
+        open();
+    } catch (e) {
+        fail(e);
+    }
+}
 async function post(path, payload) {
     const res = await fetch(path, {
         method: 'POST',

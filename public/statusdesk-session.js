@@ -111,7 +111,7 @@
             island = bar.querySelector('.rd-tb-island');
         if (!island || pin.isConnected) return;
         for (const img of document.querySelectorAll('.rd-tb-brand img,.rd-logo')) {
-            img.src = '/statusdesk-logo.png';
+            img.src = '/statusdesk-web.png';
             img.alt = 'StatusDesk';
         }
         island.prepend(handle, pin, chip);
@@ -131,7 +131,9 @@
         updatePin();
     }
     window.addEventListener('DOMContentLoaded', install);
-    for (const event of ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut', 'beforeinput', 'input']) {
+    // Let local inputs process changes before stopping propagation to the remote controls.
+    for (const event of ['beforeinput', 'input']) modal.addEventListener(event, (e) => e.stopPropagation());
+    for (const event of ['keydown', 'keyup', 'keypress', 'paste', 'copy', 'cut']) {
         window.addEventListener(
             event,
             (e) => {
@@ -304,7 +306,11 @@
     window.statusDeskClose = requestExit;
     window.addEventListener('statusdesk:disconnect', (e) => {
         e.preventDefault();
-        requestExit(e.detail);
+        requestExit(() => {
+            e.detail();
+            if (window.parent !== window)
+                window.parent.postMessage('statusdesk:disconnected', location.origin);
+        });
     });
 
     async function openPicker() {
@@ -389,128 +395,16 @@
         );
     }
     function catalog(job) {
-        const input = element('input');
-        input.type = 'search';
-        input.placeholder = 'Название или ИНН';
-        const list = element('div', '', 'sd-list');
-        const create = button('Создать организацию', () => createForm(job), 'sd-active');
-        display(
-            'Добавить организацию',
-            input,
-            ...(job.state.permissions.can_create ? [create] : []),
-            list,
-            button('Назад', () => picker(job)),
-        );
-        const epoch = version;
-        let serial = 0,
-            debounce;
-        async function load(page, seq) {
-            try {
-                const data = await api(
-                    'organizations/' +
-                        encodeURIComponent(job.keys.peer) +
-                        '?' +
-                        new URLSearchParams({ q: input.value, current: page, pageSize: 40 }),
-                );
-                if (epoch !== version || seq !== serial) return;
-                notice.textContent = '';
-                for (const g of data.data) {
-                    if (job.state.bindings.some((b) => b.id === g.id)) continue;
-                    list.append(
-                        button(g.name + (g.inn ? ' · ' + g.inn : ''), () => confirmChoice(job, g, true)),
-                    );
-                }
-                if (page * 40 < data.total) {
-                    const more = button('Показать ещё', () => {
-                        more.remove();
-                        load(page + 1, seq);
-                    });
-                    list.append(more);
-                }
-                if (!list.childElementCount) list.append(element('p', 'Нет доступных организаций'));
-            } catch (err) {
-                if (epoch === version && seq === serial) fail(err);
-            }
-        }
-        input.oninput = () => {
-            clearTimeout(debounce);
-            serial++;
-            list.replaceChildren();
-            debounce = setTimeout(() => load(1, serial), 250);
-        };
-        input.focus();
-        load(1, serial);
-    }
-    async function createForm(job) {
-        const epoch = version;
-        try {
-            const opts = await api('create-options?' + new URLSearchParams({ device_id: job.keys.peer }));
-            if (epoch !== version || job !== current) return;
-            const name = element('input'),
-                inn = element('input'),
-                groups = element('div', '', 'sd-list');
-            name.placeholder = 'Название организации';
-            name.maxLength = 255;
-            inn.placeholder = 'ИНН';
-            inn.inputMode = 'numeric';
-            inn.maxLength = 12;
-            for (const g of opts.user_groups) {
-                const label = element('label'),
-                    check = element('input');
-                check.type = 'checkbox';
-                check.value = g.id;
-                check.checked = opts.default_user_group_ids.includes(g.id);
-                label.append(check, g.name);
-                groups.append(label);
-            }
-            let previous = '',
-                receipt = '';
-            const submit = button(
-                'Создать',
-                async () => {
-                    if (!name.value.trim() || !/^([0-9]{10}|[0-9]{12})$/.test(inn.value.trim())) {
-                        notice.textContent = 'Укажите название и ИНН из 10 или 12 цифр';
-                        return;
-                    }
-                    const data = {
-                        name: name.value.trim(),
-                        inn: inn.value.trim(),
-                        device_id: job.keys.peer,
-                        user_group_ids: [...groups.querySelectorAll(':checked')].map((e) => Number(e.value)),
-                    };
-                    if (JSON.stringify(data) !== previous) {
-                        previous = JSON.stringify(data);
-                        receipt = crypto.randomUUID();
-                    }
-                    const creating = version;
-                    submit.disabled = true;
-                    try {
-                        const reply = await api('organizations', { ...data, request_id: receipt });
-                        if (creating === version && job === current)
-                            confirmChoice(job, reply.organization, true);
-                    } catch (err) {
-                        if (creating === version) fail(err);
-                    } finally {
-                        submit.disabled = false;
-                    }
-                },
-                'sd-primary',
-            );
-            display(
-                'Новая организация',
-                name,
-                inn,
-                element(
-                    'p',
-                    'Участники отмеченных групп пользователей получают доступ к основным устройствам организации.',
-                ),
-                groups,
-                submit,
-                button('Назад', () => catalog(job)),
-            );
-            name.focus();
-        } catch (err) {
-            if (epoch === version) fail(err);
-        }
+        window.statusDeskCatalog({
+            job,
+            api,
+            display,
+            notice,
+            fail,
+            picker,
+            confirmChoice,
+            getVersion: () => version,
+            isCurrent: () => job === current,
+        });
     }
 })();
