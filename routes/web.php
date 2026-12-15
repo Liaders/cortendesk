@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AccountThemeController;
 use App\Http\Controllers\Api\ClientOidcController;
+use App\Http\Controllers\Api\ClientOrganizationsController;
+use App\Http\Controllers\Api\SessionWorkGroupController;
 use App\Http\Controllers\Api\WebClientController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BackupController;
@@ -15,9 +17,11 @@ use App\Http\Controllers\OidcController;
 use App\Http\Controllers\OrganizationRegistryController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ShareController;
+use App\Http\Controllers\StatusDeskWebController;
 use App\Http\Controllers\WebClientPageController;
 use App\Http\Controllers\WebClientPasswordController;
 use App\Http\Middleware\ProtectDevicePasswords;
+use App\Http\Middleware\RequireWorkspace;
 use Illuminate\Support\Facades\Route;
 
 // Web-client bootstrap script (loaded by the static V1 web client pre-login)
@@ -132,6 +136,21 @@ Route::middleware('auth')->group(function () {
 
     // Native in-browser RustDesk client (full-viewport standalone page; assets in public/rdclient/)
     Route::get('/webclient', [WebClientPageController::class, 'show'])->name('webclient');
+    Route::middleware(['console-can:device,r', RequireWorkspace::class])->group(function () {
+        Route::get('/web', [StatusDeskWebController::class, 'index'])->name('statusdesk');
+        Route::get('/web/devices', [StatusDeskWebController::class, 'devices']);
+        Route::prefix('web')->name('workspace.')->middleware('throttle:120,1,web-groups')->group(function () {
+            Route::get('/choices/{id}', [SessionWorkGroupController::class, 'choices']);
+            Route::get('/organizations/{id}', [ClientOrganizationsController::class, 'options']);
+            Route::get('/create-options', [ClientOrganizationsController::class, 'createOptions']);
+            Route::post('/organizations', [ClientOrganizationsController::class, 'create'])->middleware('throttle:30,1,web-create');
+            Route::post('/session', [SessionWorkGroupController::class, 'webState']);
+            Route::put('/session/{guid}', [SessionWorkGroupController::class, 'select'])->whereUuid('guid')->name('select');
+            Route::post('/session/{guid}/switch', [SessionWorkGroupController::class, 'switchGroup'])->whereUuid('guid')->name('switch');
+        });
+        Route::post('/devices/{id}/saved-password/connect', [DevicePasswordController::class, 'connect'])
+            ->whereNumber('id')->name('vault.web.connect')->middleware([ProtectDevicePasswords::class, 'throttle:60,1,vault-web-access']);
+    });
     // Sign-in with a password from an address book the user can read: the
     // session worker sends the device's salt and gets h1 back, never the
     // password (WebClientAddressBookPassword). POST + CSRF + session only.

@@ -119,6 +119,26 @@ class DevicePasswordController extends Controller
         }
     }
 
+    public function connect(Request $request, string $id)
+    {
+        if (! config('cortendesk.native_webclient')) {
+            Vault::fail('device_not_found', 404);
+        }
+        $device = $this->visibleDevice($request, $id);
+        Vault::check($request->user());
+        $this->requireGrant($request);
+        if ($request->json('check') === true) {
+            return Vault::reply(['ok' => true]);
+        }
+        $salt = $request->json('salt');
+        if ($request->json('id') !== (string) $device->rustdesk_id || ! is_string($salt) || ! preg_match('/^[\x21-\x7E]{1,128}$/D', $salt)) {
+            Vault::fail('invalid_request', 422);
+        }
+        $secret = Vault::perform($device, 'reveal', null);
+
+        return Vault::reply(['hash' => hash('sha256', $secret['password'].$salt)]);
+    }
+
     public function saveFromClient(Request $request, string $id)
     {
         $device = $this->visibleDevice($request, $id);

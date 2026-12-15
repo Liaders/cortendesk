@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Device;
 use App\Models\Setting;
+use App\Services\DevicePasswordVault;
 use App\Services\ServerLink;
 use App\Services\WebClientAddressBookPassword;
 use App\Support\IceServers;
@@ -39,6 +41,12 @@ class WebClientPageController extends Controller
             'csrfToken' => csrf_token(),
             'available' => WebClientAddressBookPassword::entryFor($user, (string) preg_replace('/\s+/', '', $peerId)) !== null,
         ] : null;
+
+        if ($request->filled('vault') && config('cortendesk.native_webclient')) {
+            $device = Device::visibleTo($user)->whereKey($request->integer('vault'))->where('rustdesk_id', $peerId)->firstOrFail();
+            DevicePasswordVault::check($user);
+            $addressBook = ['url' => route('vault.web.connect', $device->id, false), 'csrfToken' => csrf_token(), 'available' => true, 'vault' => true];
+        }
 
         return view('webclient', [
             'messages' => $messages,

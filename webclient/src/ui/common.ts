@@ -27,7 +27,7 @@ export type RdGlobalConfig = {
    * the console has it off. `available`: the page's own device has an entry,
    * so the page may connect without asking.
    */
-  addressBook?: { url: string; csrfToken: string; available: boolean } | null;
+  addressBook?: { url: string; csrfToken: string; available: boolean; vault?: boolean } | null;
 };
 
 export type ShareInfo = {

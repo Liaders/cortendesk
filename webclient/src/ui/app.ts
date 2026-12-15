@@ -436,7 +436,7 @@ export class RdApp {
     } else if (
       this.fixedPeerId &&
       !loggedOutFromSearch(location.search) &&
-      (loadSavedHash(this.fixedPeerId) || addressBookReady(this.cfg, this.fixedPeerId))
+      (addressBookReady(this.cfg, this.fixedPeerId) || loadSavedHash(this.fixedPeerId))
     ) {
       this.onConnectClick();
     }
@@ -729,6 +729,13 @@ export class RdApp {
   }
 
   private disconnectByUser(): void {
+    if (!window.dispatchEvent(new CustomEvent('statusdesk:disconnect', {
+      cancelable: true, detail: () => this.completeDisconnect(),
+    }))) return;
+    this.completeDisconnect();
+  }
+
+  private completeDisconnect(): void {
     this.userClosing = true;
     this.setLoggedOutFlag(true); // an explicit logout must not auto-login on reload
     this.clearRestartFlow();
@@ -1519,6 +1526,7 @@ export class RdApp {
           : '';
       pop.innerHTML =
         this.menuItem('refresh', tl('refresh_video'), false, 'refresh') +
+        (this.el.root.querySelector('.sd-org') ? this.menuItem('chat', tl('chat'), false, 'workspace-chat') : '') +
         // The toolbar's Fit chip is hidden on narrow screens; offer it here.
         '<div class="rd-narrow-only"><div class="rd-pop-sep"></div><div class="rd-pop-title">' + htl('scale_mode') + '</div>' +
         this.menuItem(null, tl('fit_screen'), this.fitMode === 'fit', 'fit:fit') +
@@ -1547,6 +1555,10 @@ export class RdApp {
         '<div class="rd-pop-sep"></div>' +
         this.menuItem(null, tl('reset_settings_defaults'), false, 'resetPrefs') +
         '<div class="rd-pop-note">' + htl('display_and_media_settings_are') + '</div>';
+      pop.querySelector<HTMLButtonElement>('[data-action="workspace-chat"]')?.addEventListener('click', () => {
+        this.closePop();
+        this.openSide('chat');
+      });
       pop.querySelector<HTMLButtonElement>('[data-action="refresh"]')?.addEventListener('click', () => {
         this.post({ c: 'refresh' });
         this.closePop();
@@ -2456,7 +2468,9 @@ export class RdApp {
   // Reflect any stored credential for this device: tick the box and show a saved
   // placeholder instead of an empty field. A real value never leaves storage.
   private hydrateSavedPassword(peerId: string): void {
-    const has = !!peerId && loadSavedHash(peerId) !== null;
+    const vault = !!this.cfg?.addressBook?.vault;
+    const has = !vault && !!peerId && loadSavedHash(peerId) !== null;
+    if (vault) this.el.saveCheckbox.disabled = true;
     this.el.saveCheckbox.checked = has;
     this.el.passwordInput.value = '';
     this.el.passwordInput.placeholder = has
@@ -2524,10 +2538,11 @@ export class RdApp {
     // A share viewer always goes through the accept window: the page shares
     // its origin with the console's web client, so a password saved there for
     // this device is neither used nor cleared.
-    const saved = this.share ? null : loadSavedHash(peerId);
+    const vault = !!this.cfg?.addressBook?.vault;
+    const saved = this.share || vault ? null : loadSavedHash(peerId);
     // If the user left the field blank and we have a stored hash, reuse it.
     // If the "save" box is off, forget any stored credential for this device.
-    if (!this.share && !this.el.saveCheckbox.checked) clearSavedHash(peerId);
+    if (!this.share && !vault && !this.el.saveCheckbox.checked) clearSavedHash(peerId);
     this.pendingHashHex = undefined;
     this.connectedWithSavedHash = false;
     this.connectedWithAddressBook = false;
@@ -3058,7 +3073,7 @@ export class RdApp {
           !!parseVirtualDisplayCapability(this.peerPlatform, this.platformAdditions);
         this.el.btnMonitors.hidden = this.displays.length < 2 && !hasDisplayControls;
         this.syncBar();
-        document.title = `${this.peerId} — CortenDesk`;
+        document.title = `${this.peerId} — ${this.el.root.querySelector('.sd-org') ? 'StatusDesk Web' : 'CortenDesk'}`;
         break;
       }
       case 'switchDisplay': {
@@ -3211,7 +3226,7 @@ export class RdApp {
   }
 
   private persistCredentialIfWanted(): void {
-    if (this.share) return;
+    if (this.share || this.cfg?.addressBook?.vault) return;
     if (!this.el.saveCheckbox.checked) {
       clearSavedHash(this.peerId);
       return;
@@ -3222,6 +3237,11 @@ export class RdApp {
 
   /** The line under the peer name: state while in flight, identity once live. */
   private refreshPeerSub(): void {
+    if (this.el.btnMonitors && this.el.root.querySelector('.sd-org')) {
+      const count = this.displays.length;
+      this.el.btnMonitors.dataset.counter = count > 1 && this.current >= 0 && this.current < count
+        ? `${this.current + 1}/${count}` : '';
+    }
     if (this.state === 'streaming') {
       const bits = [tl('online')];
       if (this.peerPlatform) bits.push(this.peerPlatform);
@@ -3236,6 +3256,9 @@ export class RdApp {
     this.watchShareWait(state);
     this.renderVoiceCall();
     this.el.root.dataset.state = state;
+    window.dispatchEvent(new CustomEvent('statusdesk:state', {
+      detail: { state, peer: this.peerId, session_id: this.reconnectConfig?.sessionId },
+    }));
     this.refreshPeerSub();
     switch (state) {
       case 'streaming':

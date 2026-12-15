@@ -1,0 +1,113 @@
+<?php
+
+use App\Models\AuditConnection;
+use App\Models\Device;
+use App\Models\DeviceGroup;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\SessionWorkGroups;
+use Illuminate\Support\Facades\URL;
+
+beforeEach(function () {
+    config(['cortendesk.native_webclient' => true, 'device-passwords.key' => 'base64:'.base64_encode(random_bytes(32))]);
+    URL::forceScheme('https');
+    $this->role = Role::create(['name' => 'Operator', 'permissions' => ['device' => 'rw', 'device_password' => 'rw']]);
+    $this->actor = User::create(['username' => 'operator', 'password' => 'local-password', 'is_active' => true, 'role_id' => $this->role->id]);
+    $this->target = Device::withoutEvents(fn () => Device::create(['rustdesk_id' => '000123', 'uuid' => 'test1', 'status' => 'active', 'user_id' => $this->actor->id]));
+});
+
+it('limits the workspace and every device page to the operator', function () {
+    $this->get('/web')->assertRedirect();
+    $org = DeviceGroup::create(['name' => 'Client']);
+    $this->target->workGroups()->attach($org);
+    Device::withoutEvents(fn () => Device::create(['rustdesk_id' => '111', 'uuid' => 'test2', 'status' => 'active', 'device_group_id' => $org->id]));
+    $this->actingAs($this->actor, 'web')->get('/web')->assertOk()->assertSee('StatusDesk Web');
+    $this->getJson('/web/devices')->assertOk()->assertJsonCount(1, 'devices')->assertJsonPath('devices.0.id', '000123')->assertJsonPath('devices.0.groups.0.name', 'Client')->assertJsonMissingPath('devices.0.uuid');
+    $this->getJson('/web/devices?after='.$this->target->id)->assertJsonCount(0, 'devices');
+    config(['cortendesk.native_webclient' => false]);
+    $this->get('/web')->assertNotFound();
+    $this->getJson('/web/devices')->assertNotFound();
+    $this->getJson('/web/choices/000123')->assertNotFound();
+});
+
+function workspaceAudit($user, $session, $type = 0)
+{
+    $row = new AuditConnection(['action' => 'authorized', 'from_peer' => 'web-'.$user->id, 'rustdesk_id' => '000123',
+        'session_id' => $session, 'conn_id' => random_int(1, 100000000), 'conn_type' => $type]);
+    $row->created_at = now()->subMinutes(3);
+    SessionWorkGroups::snapshot($row);
+    $row->save();
+
+    return $row;
+}
+
+it('binds browser choices and switches to the exact open control session and revision', function () {
+    $a = DeviceGroup::create(['name' => 'Primary']);
+    $b = DeviceGroup::create(['name' => 'Client']);
+    $this->target->update(['device_group_id' => $a->id]);
+    $this->target->workGroups()->attach($b);
+    $params = ['peer' => '000123', 'session_id' => '8901234567890123456'];
+    $this->actingAs($this->actor, 'web')->getJson('/web/choices/000123')->assertJsonCount(2, 'groups');
+    $this->postJson('/web/session', $params)->assertNotFound();
+    $other = workspaceAudit($this->actor, '2222');
+    workspaceAudit($this->actor, $params['session_id'], 1);
+    $row = workspaceAudit($this->actor, $params['session_id']);
+    $url = '/web/session/'.$row->guid;
+    $this->postJson('/web/session', $params)->assertJsonPath('guid', $row->guid)->assertJsonPath('status', 'required');
+    $this->putJson('/web/session/'.$other->guid, $params + ['group_id' => $b->id])->assertNotFound();
+    $this->putJson($url, $params + ['group_id' => $b->id])->assertOk();
+    expect($other->fresh()->work_group_status)->toBe('required');
+    $this->postJson($url.'/switch', $params + ['group_id' => $a->id, 'expected_revision' => 0])->assertJsonPath('work_group_revision', 1);
+    $this->postJson($url.'/switch', $params + ['group_id' => $b->id, 'expected_revision' => 0])->assertStatus(409);
+    $this->assertDatabaseHas('session_work_group_history', ['audit_id' => $row->id, 'group_id' => $b->id, 'next_group_id' => $a->id]);
+    $row->update(['closed_at' => now()]);
+    $this->postJson('/web/session', $params)->assertNotFound();
+    $this->postJson($url.'/switch', $params + ['group_id' => $b->id, 'expected_revision' => 1])->assertNotFound();
+});
+
+it('rejects another browser operator and allows authorized assignment before disconnect', function () {
+    $owner = User::create(['username' => 'second', 'password' => 'test', 'is_active' => true, 'is_admin' => true]);
+    $a = DeviceGroup::create(['name' => 'Client']);
+    $this->actor->deviceGroups()->attach($a);
+    $params = ['peer' => '000123', 'session_id' => '456'];
+    $row = workspaceAudit($this->actor, '456');
+    $url = '/web/session/'.$row->guid;
+    $this->actingAs($owner, 'web')->postJson('/web/session', $params)->assertNotFound();
+    $this->putJson($url, $params + ['group_id' => $a->id, 'attach_device_if_needed' => true])->assertNotFound();
+    $this->actingAs($this->actor, 'web')->postJson('/web/session', $params)->assertJsonPath('status', 'ungrouped');
+    $this->putJson($url, $params + ['group_id' => $a->id, 'attach_device_if_needed' => true])->assertOk();
+    expect($this->target->fresh()->device_group_id)->toBe($a->id);
+    $this->postJson('/web/session', $params)->assertJsonPath('group.id', $a->id);
+});
+
+it('requires a current web confirmation and binds the challenge to the visible device', function () {
+    $this->withCredentials()->withCookie(config('session.cookie'), str_repeat('a', 40));
+    $base = '/devices/'.$this->target->id.'/saved-password/';
+    $this->actingAs($this->actor, 'web')->postJson($base.'connect', ['check' => true])->assertStatus(428);
+    $this->postJson('/password-confirmations', ['method' => 'password', 'password' => 'local-password'])->assertOk();
+    $this->postJson($base.'save', ['password' => 'test only'])->assertOk();
+    $this->getJson('/web/devices')->assertJsonPath('devices.0.key', true)->assertDontSee('test only');
+    $this->postJson($base.'connect', ['check' => true])->assertExactJson(['ok' => true]);
+    $this->get('/webclient?id=000123&vault='.$this->target->id)->assertOk()
+        ->assertViewHas('addressBook', fn ($config) => $config['vault'] === true && $config['url'] === $base.'connect')
+        ->assertDontSee('test only');
+    $this->postJson($base.'connect', ['id' => 'other', 'salt' => 'abc'])->assertStatus(422);
+    $this->postJson($base.'connect', ['id' => '000123', 'salt' => 'abc'])->assertExactJson(['hash' => hash('sha256', 'test onlyabc')]);
+    $this->target->update(['user_id' => null]);
+    $this->postJson($base.'connect', ['check' => true])->assertNotFound();
+});
+
+it('pages visible devices without repeating the cursor or exposing presence to ordinary operators', function () {
+    $this->role->update(['permissions' => ['device' => 'r']]);
+    $this->actor->refresh();
+    $rows = [];
+    foreach (range(1, 150) as $n) {
+        $rows[] = ['user_id' => $this->actor->id, 'status' => 'active', 'uuid' => 'sample-'.$n, 'rustdesk_id' => (string) (2000 + $n)];
+    }
+    Device::insert($rows);
+    $first = $this->actingAs($this->actor, 'web')->getJson('/web/devices')->assertOk()
+        ->assertJsonCount(150, 'devices')->assertJsonPath('canReveal', false)->assertJsonPath('devices.0.key', false);
+    $this->getJson('/web/devices?after='.$first->json('after'))->assertOk()
+        ->assertJsonCount(1, 'devices')->assertJsonPath('devices.0.id', '2150')->assertJsonPath('after', null);
+    $this->postJson('/devices/'.$this->target->id.'/saved-password/connect', ['check' => true])->assertForbidden();
+});

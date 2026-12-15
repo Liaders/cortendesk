@@ -64,6 +64,9 @@
             @endif
 
             @if (config('cortendesk.native_webclient'))
+                @if (auth()->user()->consoleAllows('device'))
+                    <li class="rd-nav-item"><a href="{{ route('statusdesk') }}" target="_blank" rel="noopener" class="rd-nav-link"><i class="ri-computer-line"></i><span>StatusDesk Web</span></a></li>
+                @endif
                 <li class="rd-nav-item">
                     <a href="{{ route('webclient') }}" target="cortendesk-webclient" rel="noopener" class="rd-nav-link">
                         <i class="ri-global-line"></i>

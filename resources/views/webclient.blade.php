@@ -8,7 +8,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-    <title>{{ $peerId !== '' ? $peerId.' — ' : '' }}CortenDesk Web Client</title>
+    @php($workspace = request()->boolean('workspace') && config('cortendesk.native_webclient') && auth()->user()->consoleAllows('device'))
+    <title>{{ $peerId !== '' ? $peerId.' — ' : '' }}{{ $workspace ? 'StatusDesk Web' : 'CortenDesk Web Client' }}</title>
     {{-- Add to Home Screen: a full-screen app on iPhone (which has no fullscreen API) and Android.
          No start_url in the manifest: the app opens the page it was added from (device id included). --}}
     <link rel="manifest" href="/rdclient/manifest.webmanifest">
@@ -16,8 +17,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="CortenDesk">
-    <link rel="apple-touch-icon" href="/rdclient/logo.png">
+    <meta name="apple-mobile-web-app-title" content="{{ $workspace ? 'StatusDesk' : 'CortenDesk' }}">
+    <link rel="apple-touch-icon" href="{{ $workspace ? '/statusdesk-logo.png' : '/rdclient/logo.png' }}">
     <link rel="shortcut icon" href="{{ \App\Support\Asset::url('assets/images/cortendesk-sm.svg') }}">
     <script src="{{ \App\Support\Asset::url('assets/js/theme-init.js') }}"></script>
     <link rel="stylesheet" href="{{ \App\Support\Asset::url('assets/vendor/remixicon/remixicon.css') }}">
@@ -26,6 +27,11 @@
         html, body { height: 100%; margin: 0; overflow: hidden; background: #000; overscroll-behavior: none; }
         #rd-root { height: 100vh; height: 100dvh; }
     </style>
+    @if ($workspace)
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        <link rel="stylesheet" href="{{ \App\Support\Asset::url('statusdesk-session.css') }}">
+        <script defer src="{{ \App\Support\Asset::url('statusdesk-session.js') }}"></script>
+    @endif
 </head>
 <body>
 

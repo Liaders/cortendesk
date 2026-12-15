@@ -1,0 +1,288 @@
+#rd-root {
+    --rd-accent: #ff8b29;
+    --rd-toolbar-h: 48px;
+}
+#rd-toolbar #rd-btn-monitors[data-counter]:not([data-counter='']) {
+    width: auto;
+    gap: 4px;
+}
+#rd-btn-monitors::after {
+    content: attr(data-counter);
+    font:
+        500 12px 'Segoe UI',
+        sans-serif;
+}
+.sd-handle {
+    cursor: grab;
+    color: #999eaa;
+    background: none;
+    border: 0;
+    padding: 7px 3px;
+    touch-action: none;
+    font-size: 16px;
+}
+.sd-handle:active {
+    cursor: grabbing;
+}
+#rd-root:not([data-state='streaming']) .sd-handle {
+    display: none;
+}
+.rd-brand .rd-wordmark,
+.rd-tb-brandtext,
+#rd-btn-chat,
+#rd-toolbar-arrow,
+.sd-grip {
+    display: none !important;
+}
+.rd-brand .rd-logo,
+.rd-tb-brand img {
+    object-fit: contain;
+    background: #15161a;
+    border-radius: 6px;
+    padding: 4px;
+    width: 98px;
+    height: 46px;
+}
+.rd-brand .rd-logo {
+    width: 128px;
+    height: 63px;
+}
+#rd-toolbar {
+    background: #15161b;
+    color: #f5f6fa;
+    gap: 4px;
+    padding: 0 10px;
+}
+#rd-toolbar .rd-tb-island {
+    gap: 2px;
+    max-width: calc(100vw - 12px);
+    padding: 3px 5px;
+    background: #202127;
+    color: #f8f8fb;
+    border: 1px solid #383941;
+    border-radius: 0 0 11px 11px;
+    box-shadow: 0 3px 15px #0003;
+    align-self: start;
+}
+#rd-toolbar :is(.rd-ib, .rd-chip, .sd-pin, .rd-disconnect, .sd-org) {
+    background: none;
+    color: #eee;
+    border: none;
+    cursor: pointer;
+    min-height: 33px;
+    padding: 4px 7px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+#rd-toolbar :is(.rd-ib, .rd-chip, .sd-pin, .rd-disconnect, .sd-org):hover {
+    background: #ffffff15;
+}
+#rd-toolbar .rd-peer-sub,
+#rd-toolbar .rd-peer-chip,
+.rd-chip span:not(#rd-fit-label) {
+    display: none;
+}
+#rd-toolbar .sd-org {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font:
+        500 14px 'Segoe UI',
+        sans-serif;
+    min-width: 0;
+    flex-shrink: 1;
+}
+.sd-org span,
+.sd-grip {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sd-org span {
+    max-width: min(28vw, 250px);
+}
+#rd-toolbar .sd-pin[aria-pressed='true'],
+.sd-org i:first-child {
+    color: #ff902d;
+}
+#rd-toolbar .rd-disconnect {
+    color: #ff7979;
+}
+.sd-pin i,
+.rd-disconnect i {
+    font-size: 18px;
+}
+#rd-root.sd-missing :is(.sd-org, .sd-grip) {
+    color: #ffce60;
+}
+#rd-root:not([data-state='streaming']) :is(.sd-pin, .sd-org) {
+    display: none;
+}
+#rd-root[data-state='streaming']:not(.rd-mobile) #rd-toolbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    transform: none !important;
+    z-index: 35;
+    pointer-events: none;
+    display: flex;
+    justify-content: center;
+    align-items: start;
+    background: none;
+    border: 0;
+    height: auto;
+}
+#rd-root[data-state='streaming'] #rd-toolbar :is(.rd-tb-brand, .rd-tb-user) {
+    display: none;
+}
+#rd-root[data-state='streaming'] #rd-toolbar .rd-tb-island {
+    pointer-events: auto;
+}
+#rd-root.sd-folded[data-state='streaming'] #rd-toolbar {
+    visibility: hidden;
+}
+#rd-root[data-state='streaming']:is(.sd-folded, .rd-mobile) .sd-grip {
+    display: block !important;
+    order: -2;
+    background: #202127;
+    color: white;
+    align-self: center;
+    cursor: pointer;
+    font:
+        500 13px 'Segoe UI',
+        sans-serif;
+    max-width: 70vw;
+    padding: 4px 16px;
+    flex: none;
+    border: 1px solid #3c3e44;
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+}
+#rd-root:not(.rd-mobile) .sd-grip {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 35;
+}
+#rd-root:not(.rd-mobile):not(.sd-missing) .sd-grip {
+    opacity: 0.5;
+    line-height: 8px;
+}
+#rd-root.rd-mobile .sd-grip {
+    min-height: 32px;
+}
+#rd-root.sd-missing .sd-grip {
+    color: #ffce60 !important;
+}
+#rd-root .sd-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    box-sizing: border-box;
+    width: min(410px, 94vw);
+    max-height: 88dvh;
+    overflow: auto;
+    padding: 20px;
+    border: 1px solid #393c46;
+    border-radius: 16px;
+    background: #1b1c22;
+    color: white;
+    font:
+        15px/1.45 'Segoe UI',
+        sans-serif;
+    box-shadow: 0 14px 40px #0006;
+    user-select: text;
+    overscroll-behavior: contain;
+}
+.sd-dialog::backdrop {
+    background: #0009;
+}
+.sd-dialog h2 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0 0 10px;
+    font-size: 18px;
+}
+.sd-dialog p {
+    color: #bfc2ce;
+    font-size: 14px;
+}
+.sd-dialog button,
+.sd-dialog label,
+.sd-dialog input:not([type='checkbox']) {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 10px;
+    box-sizing: border-box;
+    font: inherit;
+    gap: 8px;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    min-height: 42px;
+}
+.sd-dialog button:hover {
+    background: #ffffff10;
+}
+.sd-dialog button.sd-x {
+    width: auto;
+    font-size: 22px;
+    padding: 0 8px;
+}
+.sd-dialog button.sd-primary {
+    background: #e57013;
+    font-weight: 600;
+    justify-content: center;
+}
+.sd-dialog button.sd-active {
+    color: #ff9a43;
+}
+.sd-dialog button.sd-end {
+    color: #ff9999;
+}
+.sd-dialog input:not([type='checkbox']) {
+    background: #111217;
+    border: 1px solid #484a54;
+    cursor: text;
+    margin: 8px 0;
+    font-size: 16px;
+}
+.sd-list {
+    max-height: 36dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin: 8px 0;
+}
+.sd-list input {
+    accent-color: #ff8526;
+}
+.sd-dialog .sd-error {
+    color: #ffbf65;
+}
+.sd-error:empty {
+    display: none;
+}
+@media (max-width: 670px) {
+    #rd-toolbar :is(.rd-island-sep, .rd-tb-brand, .rd-tb-user) {
+        display: none;
+    }
+    #rd-toolbar {
+        display: flex;
+        justify-content: center;
+    }
+    #rd-toolbar .rd-tb-island {
+        overflow: auto;
+        scrollbar-width: none;
+    }
+    #rd-toolbar .sd-org {
+        min-width: 80px;
+    }
+}

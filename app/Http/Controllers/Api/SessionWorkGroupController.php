@@ -14,6 +14,33 @@ use Illuminate\Support\Facades\DB;
 
 class SessionWorkGroupController extends Controller
 {
+    private function webSession(Request $request)
+    {
+        abort_unless(config('cortendesk.native_webclient'), 404);
+        $input = $request->validate([
+            'peer' => 'required|string|max:100',
+            'session_id' => ['required', 'string', 'regex:/^[1-9][0-9]{0,18}$/D'],
+        ]);
+
+        return AuditConnection::query()->where('from_peer', 'web-'.$request->user()->id)
+            ->where('rustdesk_id', $input['peer'])->where('session_id', $input['session_id'])
+            ->where('conn_type', 0)->whereNull('closed_at')->whereNotNull('guid');
+    }
+
+    public function webState(Request $request): JsonResponse
+    {
+        return DB::transaction(function () use ($request) {
+            $rows = $this->webSession($request)->limit(2)->get();
+            abort_if($rows->isEmpty(), 404);
+            abort_if($rows->count() !== 1, 409);
+            $row = $rows->first();
+            $device = ClientOrganizations::device($request->user(), $row->rustdesk_id);
+
+            return response()->json(['guid' => $row->guid] + $this->snapshot($request, $row, $device)->getData(true))
+                ->header('Cache-Control', 'private, no-store');
+        });
+    }
+
     public function show(Request $request, string $guid): JsonResponse
     {
         return DB::transaction(function () use ($request, $guid) {
@@ -151,9 +178,13 @@ class SessionWorkGroupController extends Controller
 
     private function session(Request $request, string $guid, bool $lock = false): array
     {
-        $token = $request->attributes->get('client_token');
-        abort_unless($token instanceof ClientToken && $token->device_id, 403);
-        $query = AuditConnection::where('guid', $guid)->where('from_peer', $token->device_id);
+        if ($request->routeIs('workspace.select', 'workspace.switch')) {
+            $query = $this->webSession($request)->where('guid', $guid);
+        } else {
+            $token = $request->attributes->get('client_token');
+            abort_unless($token instanceof ClientToken && $token->device_id, 403);
+            $query = AuditConnection::where('guid', $guid)->where('from_peer', $token->device_id);
+        }
         $row = $query->firstOrFail();
         $device = ClientOrganizations::device($request->user(), $row->rustdesk_id, $lock);
         if ($lock) {
