@@ -153,5 +153,5 @@ it('looks up INN via the registry for authorized web editors only', function () 
     $this->actor->refresh();
     Setting::put('dadata_api_token', encrypt('test-key', false));
     Http::fake(['*' => Http::response(['suggestions' => [['value' => 'Example']]])]);
-    $this->postJson('/web/inn-lookup', $data)->assertOk()->assertJsonPath('suggestions.0.name','Example')->assertDontSee('test-key');
+    $this->postJson('/web/inn-lookup', $data)->assertOk()->assertJsonPath('suggestions.0.name', 'Example')->assertDontSee('test-key');
 });
