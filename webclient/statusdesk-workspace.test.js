@@ -7,15 +7,27 @@ const start = new Function('fetch', 'setInterval', readFileSync('../public/statu
 const el = (selector) => document.querySelector(selector);
 const tabs = () => [...document.querySelectorAll('#nav button')].map((tab) => tab.title);
 
-async function open(account = '1') {
+async function open(account = '1', books = []) {
+    document.head.innerHTML = '<meta name="csrf-token" content="test">';
     document.body.dataset.account = account;
     document.body.innerHTML = view.slice(view.indexOf('>') + 1, view.indexOf('</body>'));
-    const groups = [{ id: 2, name: 'Вектор', inn: '0012345678' }, { id: 5, name: 'Север' }];
+    const groups = [
+        { id: 2, name: 'Вектор', inn: '0012345678' },
+        { id: 5, name: 'Север' },
+    ];
     const devices = [
-        { id: '000123', name: 'Касса', created: 90000, groups },
+        { row: 1, id: '000123', name: 'Касса', created: 90000, groups },
         { id: '000456', name: 'Сервер', created: 93600, groups: [groups[1]] },
     ];
-    start(async () => Response.json({ account, devices, now: 97200 }), () => {});
+    start(
+        async (path) => {
+            if (path === '/web/books') return Response.json({ books });
+            if (path === '/web/books/3?after=0')
+                return Response.json({ entries: [{ id: '000123', entry: 4, alias: 'Моя касса' }] });
+            return Response.json({ account, devices, now: 97200, canBooks: true });
+        },
+        () => {},
+    );
     await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
@@ -93,4 +105,35 @@ test('directory navigation returns to the list and fresh cards include age and o
     expect(el('.fresh-details time').textContent).toBe('1 час назад');
     expect(el('.card:last-child .fresh-details').textContent).toContain('Несколько организаций');
     expect(el('.new b').textContent).toBe('2');
+});
+
+test('personal book opens directly and shared books require an explicit choice', async () => {
+    const shared = { id: 2, name: 'Общая', is_personal: false };
+    await open('1', [shared, { id: 3, name: 'Личная', is_personal: true }]);
+    el('[data-tab=books]').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(el('#directory').hidden).toBe(true);
+    expect(el('.peer').textContent).toContain('Моя касса');
+    expect(el('#switch-book').hidden).toBe(false);
+    await open('1', [shared]);
+    el('[data-tab=books]').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(el('.peer')).toBeNull();
+    expect(el('#grid').textContent).toContain('недоступна');
+});
+
+test('legacy order and favorites survive adding an optional tab', async () => {
+    localStorage.setItem(
+        'statusdesk.1.tab-order',
+        JSON.stringify(['people', 'books', 'groups', 'fresh', 'recent', 'devices']),
+    );
+    localStorage.setItem('statusdesk.1.favorites', '[1]');
+    await open();
+    expect(tabs()).toEqual(['Коллеги', 'Адресная книга', 'Организации', 'Новые']);
+    el('#customize').click();
+    el('#order > div:last-child input').click();
+    el('#preferences').close('save');
+    el('[data-tab=favorites]').click();
+    expect(document.querySelectorAll('.peer')).toHaveLength(1);
+    expect(el('.peer').textContent).toContain('Касса');
 });

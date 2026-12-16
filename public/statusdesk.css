@@ -602,27 +602,145 @@ h1 {
     color: var(--muted);
     padding: 0;
 }
-#grid:not(.list) .peer-line {
-    position: relative;
+#side-brand {
+    display: none;
 }
-#grid:not(.list) .peer {
-    flex-direction: column;
-    height: 136px;
-    gap: 6px;
-    align-items: stretch;
+#switch-book {
+    max-width: 100%;
+    margin-bottom: 6px;
 }
-#grid:not(.list) .peer i {
-    width: 100%;
-    height: 76px;
-    font-size: 42px;
+#switch-book span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
-#grid:not(.list) .actions {
-    position: absolute;
-    right: 3px;
-    bottom: 5px;
+#nav [data-tab='favorites'] i {
+    font-family: remixicon !important;
 }
-#grid:not(.list) .info {
-    padding: 0 66px 0 10px;
+@media (min-width: 851px) {
+    #brand {
+        display: none;
+    }
+    #tabs {
+        margin-left: 5px;
+    }
+    #home {
+        padding-bottom: 0;
+    }
+    main {
+        margin-bottom: 29px;
+    }
+    aside {
+        background: #24252b;
+        padding: 0 7px 29px;
+    }
+    aside > button {
+        flex: none;
+    }
+    #side-brand {
+        height: 86px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        margin: 0 7px 10px;
+        border-bottom: 1px solid #36373f;
+    }
+    #side-brand img:first-child {
+        width: 192px;
+    }
+    #side-brand img:last-child {
+        width: 34px;
+        display: none;
+    }
+    .collapsed #side-brand img:first-child {
+        display: none;
+    }
+    .collapsed #side-brand img:last-child {
+        display: block;
+    }
+    .collapsed aside button {
+        padding: 0;
+    }
+    .collapsed aside {
+        width: 68px;
+    }
+    .collapsed #nav button.new {
+        gap: 4px;
+    }
+    .collapsed #nav b {
+        position: static;
+        flex: none;
+    }
+    .collapsed #health {
+        font-size: 0;
+        width: 36px;
+        text-align: center;
+    }
+    .collapsed #health:before {
+        margin: 0;
+    }
+    #home #nav button.active {
+        background: #393d49;
+        color: white;
+        font-weight: 600;
+    }
+    #home #nav button.active b {
+        color: var(--gold);
+    }
+    #grid:not(.list) {
+        gap: 12px;
+    }
+    #grid:not(.list) .card {
+        border-radius: 14px;
+    }
+    #grid:not(.list) .peer-line {
+        position: relative;
+    }
+    #grid:not(.list) .peer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 105px 35px;
+        height: 140px;
+        gap: 0;
+        align-items: center;
+    }
+    #grid:not(.list) .peer i {
+        grid-area: 1/1;
+        width: 100%;
+        height: 100%;
+        background-size: 54px 60px;
+        background-position: center 10px;
+        font-size: 48px;
+        padding-bottom: 24px;
+    }
+    #grid:not(.list) .info {
+        display: contents;
+    }
+    #grid:not(.list) .info small {
+        grid-area: 1/1;
+        align-self: end;
+        text-align: center;
+        position: relative;
+        margin: 0 0 13px;
+        color: #ffffffdf;
+    }
+    #grid:not(.list) .info strong {
+        grid-area: 2/1;
+        padding: 0 40px 0 12px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    #grid:not(.list) .peer-line:has(.key) strong {
+        padding-right: 74px;
+    }
+    #grid:not(.list) .actions {
+        position: absolute;
+        right: 5px;
+        bottom: 0;
+    }
+    #grid:not(.list) .actions button {
+        height: 35px;
+    }
 }
 #more {
     margin: auto;
@@ -765,7 +883,7 @@ footer {
         display: flex;
         overflow-x: auto;
         scrollbar-width: none;
-        justify-content: space-around;
+        justify-content: flex-start;
         height: 49px;
         align-items: center;
         margin: 0;
@@ -1024,9 +1142,7 @@ footer {
 #nav .new {
     gap: 7px;
 }
-.collapsed #nav button.new {
-    gap: 2px;
-}
+
 #back-group,
 #connect label span,
 #clear-id {

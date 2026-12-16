@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/statusdesk.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/statusdesk-icons/apple-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/statusdesk-icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="{{ \App\Support\Asset::url('assets/images/cortendesk-sm.svg') }}">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>StatusDesk Web</title>
 <link rel="stylesheet" href="/assets/vendor/remixicon/remixicon.css">
@@ -22,12 +22,13 @@
 <body data-account="{{ $operator->id }}">
 <div id="startup" aria-hidden="true"></div>
 <header>
-<button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-web.png" alt="StatusDesk Web" width="132" height="41"></button>
+<button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-web.svg" alt="StatusDesk Web" width="132" height="41"></button>
 <div id="tabs"></div><button id="windows" aria-label="Окна"><i class="ri-window-2-line"></i><b></b></button>
 <button id="account-menu" title="Меню профиля" aria-label="Меню профиля"><i class="ri-account-circle-line"></i></button>
 </header>
 <div id="home">
 <aside>
+<div id="side-brand"><img src="/statusdesk-web.svg" alt="StatusDesk Web"><img src="/statusdesk-icons/desktop.png" alt="StatusDesk"></div>
 <nav id="nav" aria-label="Разделы"></nav>
 <button id="customize" title="Настроить вкладки" aria-label="Настроить вкладки"><i class="ri-equalizer-line"></i><span>Настроить вкладки</span></button>
 <button id="collapse"></button>
@@ -53,7 +54,7 @@
 <label><i class="ri-search-line"></i><input type="search" id="find-group" aria-label="Поиск организаций"></label>
 <div id="entries"></div>
 </div>
-<div id="results"><button id="back-group"><i class="ri-arrow-left-line"></i><span></span></button><div id="grid"></div><button id="more" hidden>Показать ещё</button></div>
+<div id="results"><button id="switch-book" hidden><span></span><i class="ri-arrow-down-s-line"></i></button><button id="back-group"><i class="ri-arrow-left-line"></i><span></span></button><div id="grid"></div><button id="more" hidden>Показать ещё</button></div>
 </main>
 <footer><span id="health">Загрузка…</span><span id="summary"></span></footer>
 <nav id="bottom" aria-label="Приложение">

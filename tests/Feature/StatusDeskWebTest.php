@@ -37,6 +37,8 @@ it('limits the workspace and every device page to the operator', function () {
 it('launches the installed StatusDesk app through the protected workspace', function () {
     $this->actingAs($this->actor, 'web')->get('/web')->assertOk()
         ->assertSee('rel="manifest" href="/statusdesk.webmanifest"', false)
+        ->assertSee('assets/images/cortendesk-sm.svg', false)
+        ->assertSee('/statusdesk-web.svg', false)
         ->assertSee('rel="apple-touch-icon" sizes="180x180" href="/statusdesk-icons/apple-180.png"', false);
     $manifest = json_decode(file_get_contents(public_path('statusdesk.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
     expect($manifest)->toMatchArray(['name' => 'StatusDesk', 'start_url' => '/web', 'scope' => '/web', 'display' => 'standalone']);
@@ -142,7 +144,7 @@ it('shows only permitted books and safe entry metadata', function () {
     $shared = AddressBook::create(['name' => 'Shared', 'owner_user_id' => $other->id, 'is_personal' => false]);
     $rule = $shared->rules()->create(['subject_type' => 'user', 'subject_id' => $this->actor->id, 'permission' => 1]);
     $shared->entries()->create(['rustdesk_id' => '000321', 'password_enc' => 'private-payload', 'alias' => 'Desk']);
-    $this->actingAs($this->actor, 'web')->getJson('/web/books')->assertOk()->assertJsonCount(2, 'books')->assertJsonPath('books.0.id', $personal->id);
+    $this->actingAs($this->actor, 'web')->getJson('/web/books')->assertOk()->assertJsonCount(2, 'books')->assertJsonPath('books.0.id', $personal->id)->assertJsonPath('books.0.is_personal', true)->assertJsonPath('books.1.is_personal', false);
     $this->getJson('/web/books/'.$private->id)->assertNotFound();
     $this->getJson('/web/books/'.$shared->id)->assertOk()->assertJsonPath('entries.0.id', '000321')->assertDontSee('private-payload')->assertJsonMissingPath('entries.0.hash');
     $rule->delete();

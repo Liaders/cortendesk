@@ -8,6 +8,7 @@ const sections = {
     fresh: ['Новые', 'sparkling'],
     recent: ['Недавние', 'history'],
     devices: ['Доступные устройства', 'computer'],
+    favorites: ['Избранное', 'star'],
 };
 let section,
     group = null,
@@ -95,14 +96,24 @@ let bookList = [],
 async function loadBooks(refreshList = true) {
     const request = ++bookVersion;
     bookError = '';
-    if (section !== 'books' || !canBooks) return;
+    if (section !== 'books') return;
+    if (!canBooks) {
+        group = null;
+        bookList = bookEntries = [];
+        return;
+    }
     try {
         if (refreshList) {
             const result = await webRequest('books');
             if (request !== bookVersion) return;
             bookList = result.books;
+            group = bookList.find((b) => b.id === group?.id) ?? bookList.find((b) => b.is_personal) ?? null;
+            if (!group) {
+                bookEntries = [];
+                bookError = 'Личная адресная книга недоступна';
+            }
         }
-        if (group && group.id !== 'favorites') {
+        if (group) {
             const selected = group.id,
                 all = [];
             let after = 0;
@@ -116,7 +127,10 @@ async function loadBooks(refreshList = true) {
         }
     } catch {
         if (request !== bookVersion) return;
-        if (refreshList) bookList = [];
+        if (refreshList) {
+            bookList = [];
+            group = null;
+        }
         bookEntries = [];
         bookError = 'Не удалось загрузить адресную книгу';
     }
@@ -125,8 +139,7 @@ async function loadBooks(refreshList = true) {
 
 const keys = Object.keys(sections);
 const savedOrder = read('tab-order');
-let order =
-    savedOrder.length === keys.length && keys.every((k) => savedOrder.includes(k)) ? savedOrder : keys;
+let order = [...new Set([...savedOrder.filter((k) => keys.includes(k)), ...keys])];
 const savedTabs = read('visible-tabs').filter((k) => keys.includes(k));
 let visible = new Set(savedTabs.length ? savedTabs : keys.slice(0, 4));
 function initialTab() {
@@ -457,9 +470,17 @@ function card(d) {
     el.append(connect);
     return el;
 }
+$('switch-book').onclick = () =>
+    options(
+        'Адресные книги',
+        bookList.map((b) => [b.name, () => choose('books', b), 'contacts-book']),
+    );
 function render(devicesOnly = false) {
     if (!devicesOnly) navigation();
-    const directory = ['groups', 'people', 'books'].includes(section);
+    const directory = ['groups', 'people'].includes(section);
+    const switcher = $('switch-book');
+    switcher.hidden = section !== 'books' || !canBooks || !bookList.some((b) => !b.is_personal);
+    switcher.querySelector('span').textContent = group?.name || 'Выбрать адресную книгу';
     $('directory').hidden = !directory;
     const entries = (d) => (section === 'people' ? (d.owner ? [d.owner] : []) : d.groups);
     const q = lower($('search').value.trim()),
@@ -467,32 +488,22 @@ function render(devicesOnly = false) {
     const term = lower($('find-group').value.trim());
     const matchGroup = (g) => lower(g.name).includes(term) || lower(g.inn).includes(term);
     if (directory && !devicesOnly) {
-        const placeholder = { groups: 'Название или ИНН', people: 'Поиск сотрудников', books: 'Поиск книг' }[
-            section
-        ];
+        const placeholder = { groups: 'Название или ИНН', people: 'Поиск сотрудников' }[section];
         $('find-group').placeholder = placeholder;
         $('find-group').setAttribute('aria-label', placeholder);
-        let items;
-        if (section === 'books') {
-            items = [
-                ...(canBooks ? bookList : []),
-                { id: 'favorites', name: 'Избранное', count: rows.filter((d) => fav.has(d.row)).length },
-            ];
-        } else {
-            const map = new Map();
-            for (const d of rows)
-                for (const entry of entries(d)) {
-                    if (!map.has(entry.id)) map.set(entry.id, { ...entry, count: 0 });
-                    map.get(entry.id).count++;
-                }
-            items = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-        }
+        const map = new Map();
+        for (const d of rows)
+            for (const entry of entries(d)) {
+                if (!map.has(entry.id)) map.set(entry.id, { ...entry, count: 0 });
+                map.get(entry.id).count++;
+            }
+        const items = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
         if (group) group = items.find((g) => g.id === group.id) ?? null;
         const buttons = items.filter(matchGroup).map((item) => {
             const btn = button(
                 item.name,
                 () => choose(section, group?.id === item.id ? null : item),
-                item.id === 'favorites' ? 'star' : sections[section][1],
+                sections[section][1],
                 true,
             );
             btn.className = 'directory';
@@ -507,7 +518,7 @@ function render(devicesOnly = false) {
             btn.append(node('small', item.count));
             return btn;
         });
-        if (section === 'books' && bookError) buttons.push(node('small', bookError));
+
         if (!buttons.length) buttons.push(node('small', loading ? 'Загрузка…' : 'Нет результатов'));
         $('entries').replaceChildren(...buttons);
     }
@@ -518,7 +529,7 @@ function render(devicesOnly = false) {
     let data = [];
     if (section !== 'books' || group) {
         let source = rows;
-        if (section === 'books' && group.id !== 'favorites') {
+        if (section === 'books') {
             const visible = new Map(rows.map((d) => [d.id, d]));
             source = canBooks
                 ? bookEntries.map((entry) => {
@@ -536,11 +547,9 @@ function render(devicesOnly = false) {
         }
         data = source.filter(
             (d) =>
-                (!directory ||
-                    section === 'books' ||
-                    entries(d).some((g) => (group ? g.id === group.id : matchGroup(g)))) &&
+                (!directory || entries(d).some((g) => (group ? g.id === group.id : matchGroup(g)))) &&
                 (section !== 'fresh' || fresh(d)) &&
-                (group?.id !== 'favorites' || fav.has(d.row)) &&
+                (section !== 'favorites' || fav.has(d.row)) &&
                 (section !== 'recent' || recent.includes(d.row)) &&
                 (matches(d.name) ||
                     matches(d.id) ||
@@ -568,8 +577,13 @@ function render(devicesOnly = false) {
                 'small',
                 loading
                     ? 'Загрузка…'
-                    : section === 'books' && !group
-                      ? 'Выберите адресную книгу'
+                    : section === 'books' && (bookError || !group)
+                      ? bookError ||
+                        (!canBooks
+                            ? 'Нет доступа к адресной книге'
+                            : !bookList.length
+                              ? 'Загрузка…'
+                              : 'Личная адресная книга недоступна')
                       : q || term
                         ? 'Ничего не найдено'
                         : 'Здесь пока пусто',
@@ -617,12 +631,14 @@ async function refresh() {
         bookVersion++;
         bookList = [];
         bookEntries = [];
+        if (section === 'books') group = null;
         canWriteBooks = canBooks = canEdit = false;
         canReveal = false;
         $('health').textContent = 'Ошибка загрузки';
         $('health').className = '';
         notify('Не удалось обновить список устройств');
     } finally {
+        $('health').title = $('health').textContent;
         loading = false;
         $('refresh').disabled = false;
         render();

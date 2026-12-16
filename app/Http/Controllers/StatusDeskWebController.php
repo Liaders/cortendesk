@@ -26,7 +26,7 @@ class StatusDeskWebController
         $books->loadCount('entries');
 
         return response()->json(['books' => $books->map(fn ($book) => [
-            'id' => $book->id, 'name' => $book->is_personal ? 'Моя адресная книга' : $book->name, 'count' => $book->entries_count, 'writable' => DeviceAddressBooks::canWrite($user, $book, $ids),
+            'id' => $book->id, 'is_personal' => (bool) $book->is_personal, 'name' => $book->is_personal ? 'Моя адресная книга' : $book->name, 'count' => $book->entries_count, 'writable' => DeviceAddressBooks::canWrite($user, $book, $ids),
         ])]);
     }
 

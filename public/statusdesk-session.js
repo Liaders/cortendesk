@@ -111,7 +111,7 @@
             island = bar.querySelector('.rd-tb-island');
         if (!island || pin.isConnected) return;
         for (const img of document.querySelectorAll('.rd-tb-brand img,.rd-logo')) {
-            img.src = '/statusdesk-web.png';
+            img.src = '/statusdesk-web.svg';
             img.alt = 'StatusDesk';
         }
         island.prepend(handle, pin, chip);
