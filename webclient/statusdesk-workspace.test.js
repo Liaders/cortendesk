@@ -12,10 +12,10 @@ async function open(account = '1') {
     document.body.innerHTML = view.slice(view.indexOf('>') + 1, view.indexOf('</body>'));
     const groups = [{ id: 2, name: 'Вектор', inn: '0012345678' }, { id: 5, name: 'Север' }];
     const devices = [
-        { id: '000123', name: 'Касса', groups },
-        { id: '000456', name: 'Сервер', groups: [groups[1]] },
+        { id: '000123', name: 'Касса', created: 90000, groups },
+        { id: '000456', name: 'Сервер', created: 93600, groups: [groups[1]] },
     ];
-    start(async () => Response.json({ account, devices, now: 1 }), () => {});
+    start(async () => Response.json({ account, devices, now: 97200 }), () => {});
     await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
@@ -65,4 +65,32 @@ test('a shared device is listed once and organization and peer searches compose'
     expect(el('.peer')).toBeNull();
     input('#find-group', 'ЕВЕР');
     expect(el('.peer').textContent).toContain('Сервер');
+});
+
+test('selecting a device only reveals the explicit connect button', async () => {
+    await open();
+    const [first, second] = document.querySelectorAll('.peer');
+    first.click();
+    expect(el('.selected .peer')).toBe(first);
+    expect(el('.selected .start-peer').hidden).toBe(false);
+    second.click();
+    expect(el('.selected .peer')).toBe(second);
+    expect(first.getAttribute('aria-expanded')).toBe('false');
+    second.click();
+    expect(el('.selected')).toBeNull();
+    expect(el('iframe')).toBeNull();
+});
+
+test('directory navigation returns to the list and fresh cards include age and organization', async () => {
+    await open();
+    expect(el('#home').dataset.step).toBe('directory');
+    el('.directory').click();
+    expect(el('#home').dataset.step).toBe('devices');
+    el('#back-group').click();
+    expect(el('#home').dataset.step).toBe('directory');
+    el('[data-tab="fresh"]').click();
+    expect(el('.fresh-details').textContent).toContain('Север');
+    expect(el('.fresh-details time').textContent).toBe('1 час назад');
+    expect(el('.card:last-child .fresh-details').textContent).toContain('Несколько организаций');
+    expect(el('.new b').textContent).toBe('2');
 });

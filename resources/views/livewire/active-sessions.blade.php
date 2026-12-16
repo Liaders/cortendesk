@@ -42,7 +42,7 @@
                         <tbody>
                         @foreach ($sessions as $s)
                             @php
-                                $who = $s->from_name ?: ($devices[$s->from_peer]->alias ?? null) ?: $s->from_peer;
+                                $who = $operators[$s->id];
                                 $target = $devices[$s->rustdesk_id] ?? null;
                                 $targetName = $target ? ($target->alias ?: $target->hostname) : null;
                                 $tone = $tones[crc32((string) $s->from_peer) % count($tones)];
@@ -96,7 +96,7 @@
                 <div class="d-md-none rd-cardlist p-0">
                     @foreach ($sessions as $s)
                         @php
-                            $who = $s->from_name ?: ($devices[$s->from_peer]->alias ?? null) ?: $s->from_peer;
+                            $who = $operators[$s->id];
                             $target = $devices[$s->rustdesk_id] ?? null;
                             $targetName = $target ? ($target->alias ?: $target->hostname) : null;
                             $tone = $tones[crc32((string) $s->from_peer) % count($tones)];

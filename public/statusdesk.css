@@ -3,12 +3,12 @@
 }
 :root {
     color-scheme: dark;
-    --bg: #191a1d;
+    --bg: #18191e;
     --panel: #191a20;
     --line: #34363f;
     --muted: #a8acba;
-    --orange: #ff8b29;
-    --gold: #ffda24;
+    --orange: #ef7f1a;
+    --gold: #eab84b;
 }
 body {
     margin: 0;
@@ -119,7 +119,7 @@ input:not([type='checkbox']) {
     color: white;
 }
 .orange {
-    background: #ed7410;
+    background: #ef7f1a;
     font-weight: 600;
     padding: 0 22px;
 }
@@ -142,7 +142,7 @@ dialog,
     color: white;
     border: 1px solid #393b46;
     border-radius: 16px;
-    background: #1c1d24;
+    background: #18191e;
     padding: 18px;
     width: min(380px, 92vw);
     max-height: 80dvh;
@@ -213,7 +213,7 @@ main,
 #tools,
 #home label,
 .directory,
-.card,
+.peer-line,
 .peer,
 .actions,
 footer,
@@ -233,7 +233,7 @@ small,
 header {
     height: 39px;
     flex: none;
-    background: #121315;
+    background: #121212;
     border-bottom: 1px solid var(--line);
     font-size: 13px;
 }
@@ -242,7 +242,7 @@ header {
     padding: 4px 8px;
 }
 #brand img {
-    width: 93px;
+    width: 113px;
     height: auto;
 }
 #tabs {
@@ -259,7 +259,7 @@ header {
     border-radius: 6px 6px 0 0;
 }
 #tabs .active {
-    background: #292a2e;
+    background: #24252b;
     border-color: var(--orange);
 }
 #tabs button {
@@ -304,7 +304,7 @@ header {
 aside {
     flex-direction: column;
     align-items: stretch;
-    width: 210px;
+    width: 218px;
     flex: none;
     border-right: 1px solid var(--line);
     padding: 12px 9px 0;
@@ -324,16 +324,17 @@ aside button {
     color: #c5c6cb;
     position: relative;
 }
-#nav .active,
+#nav .active {
+    color: white;
+    background: #24252b;
+}
 .directory[aria-pressed='true'] {
     color: var(--orange);
     background: #392b21;
 }
-#nav .new,
 .actions .key {
     color: var(--gold);
 }
-#nav b,
 #windows b,
 #bottom b {
     border-radius: 10px;
@@ -352,7 +353,7 @@ aside button {
 .collapsed aside span {
     display: none;
 }
-.collapsed #nav b,
+
 #windows b,
 #bottom b {
     position: absolute;
@@ -384,7 +385,7 @@ main {
     flex: 1;
     max-width: 435px;
     min-width: 0;
-    background: #292a2e;
+    background: #24252b;
     font-size: 16px;
     border: 0;
     height: 35px;
@@ -514,19 +515,20 @@ h1 {
 }
 #grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr));
+    align-items: start;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
     gap: 9px;
 }
 #grid.list {
     grid-template-columns: repeat(auto-fill, minmax(min(252px, 100%), 1fr));
 }
 .card {
-    background: #292a2e;
+    background: #24252b;
     border-radius: 5px;
     overflow: hidden;
 }
 .card:hover {
-    background: #34353b;
+    background: #2d2e35;
 }
 .peer {
     flex: 1;
@@ -542,17 +544,26 @@ h1 {
     place-items: center;
     flex: none;
     font-size: 27px;
-    background: #525762;
+    background-color: #525762;
     color: white;
 }
-#home .peer i.windows {
-    background: #2469a5;
+.platform {
+    background-size: 65%;
+    background-repeat: no-repeat;
+    background-position: center;
 }
-#home .peer i.linux {
-    background: #756344;
+.windows {
+    background-image: url('/statusdesk-icons/win.svg');
 }
-#home .peer i.android {
-    background: #397c61;
+.android {
+    background-image: url('/statusdesk-icons/android.svg');
+}
+.linux {
+    background-image: url('/statusdesk-icons/linux.svg');
+}
+.macos,
+.ios {
+    background-image: url('/statusdesk-icons/mac.svg');
 }
 .info {
     min-width: 0;
@@ -577,13 +588,13 @@ h1 {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #83858c;
+    background: #ff9546;
     margin-right: 7px;
     vertical-align: middle;
 }
 .online .dot,
 #health.online:before {
-    background: #53c77c;
+    background: #4caf50;
 }
 .actions button {
     width: 31px;
@@ -591,7 +602,7 @@ h1 {
     color: var(--muted);
     padding: 0;
 }
-#grid:not(.list) .card {
+#grid:not(.list) .peer-line {
     position: relative;
 }
 #grid:not(.list) .peer {
@@ -671,14 +682,14 @@ footer {
 }
 @media (max-width: 850px) {
     header {
-        height: 51px;
+        height: 55px;
         justify-content: center;
         position: relative;
-        background: var(--bg);
+        background: #121212;
         border: none;
     }
     #brand img {
-        width: 103px;
+        width: 132px;
     }
     #account-menu {
         position: absolute;
@@ -725,8 +736,9 @@ footer {
     }
     #connect {
         grid-row: 1;
-        height: 56px;
-        background: #27282c;
+        margin-top: 9px;
+        height: 67px;
+        background: #24252b;
         border: 0;
         border-radius: 12px;
         padding: 0;
@@ -759,7 +771,7 @@ footer {
         margin: 0;
     }
     #nav button {
-        min-width: 37px;
+        min-width: 35px;
         max-width: 64px;
         flex: 1;
         height: 42px;
@@ -771,19 +783,14 @@ footer {
     #nav span {
         display: none;
     }
-    #nav b {
-        position: absolute;
-        right: 0;
-        top: 0;
-        font-size: 10px;
-    }
+
     #nav .active {
-        border-bottom: 2px solid var(--orange);
+        border-bottom: 2px solid currentColor;
         background: none;
     }
 
     #home #nav i {
-        font-size: 21px;
+        font-size: 23px;
     }
     #tools {
         display: flex;
@@ -804,7 +811,7 @@ footer {
     #home.searching #device-search {
         display: flex;
         position: absolute;
-        top: 104px;
+        top: 125px;
         left: 12px;
         right: 12px;
         width: auto;
@@ -844,14 +851,17 @@ footer {
         gap: 6px;
     }
     #home #grid .peer {
-        height: 53px;
+        height: 68px;
         align-items: center;
         flex-direction: row;
         gap: 10px;
     }
     #home #grid .peer i {
-        width: 51px;
-        height: 100%;
+        width: 50px;
+        margin-left: 12px;
+        height: 50px;
+        border-radius: 5px;
+        background-size: 70%;
         font-size: 30px;
     }
     #home #grid .info {
@@ -877,7 +887,7 @@ footer {
         grid-row: 6;
         display: flex;
         justify-content: space-around;
-        background: #222327;
+        background: #303030;
         margin: 0 -12px;
         padding-bottom: env(safe-area-inset-bottom);
     }
@@ -926,5 +936,288 @@ footer {
     }
     #preferences {
         padding: 12px;
+    }
+}
+
+/* The same Material glyphs and address book fonts as the Android client. */
+@font-face {
+    font-family: SDMaterial;
+    src: url('/statusdesk-icons/tabs.otf') format('opentype');
+}
+@font-face {
+    font-family: SDBook;
+    src: url('/statusdesk-icons/address_book.ttf') format('truetype');
+}
+@font-face {
+    font-family: SDGroup;
+    src: url('/statusdesk-icons/device_group.ttf') format('truetype');
+}
+#nav i,
+#home .ri-search-line,
+#refresh i,
+#connection i,
+#settings i,
+.fresh-details i {
+    font-family: SDMaterial !important;
+    line-height: 1;
+}
+#nav [data-tab='groups'] i:before,
+.fresh-details i:before {
+    content: '\ee7a';
+}
+#nav [data-tab='people'] i:before {
+    content: '\e486';
+}
+#nav [data-tab='fresh'] i:before {
+    content: '\e0b7';
+}
+#nav [data-tab='recent'] i:before {
+    content: '\e03b';
+}
+#nav [data-tab='books'] i:before {
+    font-family: SDBook;
+    content: '\e602';
+}
+#nav [data-tab='devices'] i:before {
+    font-family: SDGroup;
+    content: '\e748';
+}
+#home .ri-search-line:before {
+    content: '\e567';
+}
+#refresh i:before {
+    content: '\e514';
+}
+#connection i:before {
+    content: '\e188';
+}
+#settings i:before {
+    content: '\e57f';
+}
+#nav button {
+    font-size: 14px;
+    color: #bdbdbd;
+}
+#nav button.active {
+    color: #fff;
+}
+#nav button.new {
+    color: #d29922;
+}
+#nav button.new.active {
+    color: #eab84b;
+}
+#nav b {
+    border-radius: 4px;
+    line-height: 14px;
+    min-width: 16px;
+    font-size: 12px;
+    padding: 0 2px;
+    background: #d299221f;
+    border: 1px solid #d2992259;
+    color: inherit;
+}
+#nav .active b {
+    background: #eab84b38;
+    border-color: #eab84b8c;
+}
+#nav .new {
+    gap: 7px;
+}
+.collapsed #nav button.new {
+    gap: 2px;
+}
+#back-group,
+#connect label span,
+#clear-id {
+    display: none;
+}
+#home .initial {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 13px;
+    color: white;
+}
+.directory em {
+    color: #89cbaf;
+    font-style: normal;
+    border: 1px solid #47685d;
+    border-radius: 2px;
+    padding: 0 4px;
+    font-size: 12px;
+}
+.card.selected {
+    box-shadow: inset 0 0 0 2px var(--orange);
+    outline: 2px solid var(--orange);
+    outline-offset: -2px;
+}
+.start-peer {
+    margin: 0 8px 8px;
+    width: calc(100% - 16px);
+    min-height: 36px;
+    font-size: 14px;
+}
+.fresh-details {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    min-height: 28px;
+    padding: 5px 7px;
+    border-top: 1px solid #ffffff30;
+    color: #fff;
+    font-size: 12px;
+}
+.fresh-details span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fresh-details.unassigned {
+    color: var(--gold);
+}
+.fresh-details time {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    color: #c4c4c6;
+    border-left: 1px solid #ffffff42;
+    padding-left: 7px;
+    margin-left: 2px;
+}
+#home .fresh-details i,
+.fresh-details time:before {
+    font-size: 13px;
+}
+.fresh-details time:before {
+    font-family: SDMaterial;
+    content: '\e556';
+}
+@media (max-width: 850px) {
+    #home {
+        font-family: Arial, sans-serif;
+    }
+    #connect {
+        gap: 0;
+    }
+    #connect label {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        height: 100%;
+    }
+    #connect label span {
+        display: block;
+        color: #a1a1a4;
+        font-weight: 600;
+        font-size: 12px;
+    }
+    #connect input {
+        font-size: clamp(22px, 6.6vw, 29px);
+        color: var(--orange);
+        font-weight: bold;
+        padding: 0;
+    }
+    #connect input::placeholder {
+        font-size: 16px;
+        font-weight: 400;
+    }
+    #clear-id {
+        display: flex;
+        width: 38px;
+        color: #a1a1a4;
+    }
+    #connect:has(input:placeholder-shown) #clear-id {
+        visibility: hidden;
+    }
+    #home #clear-id i {
+        font-size: 25px;
+    }
+    #home #connect .orange i {
+        font-size: 38px;
+    }
+    #connect .orange {
+        color: #929296;
+    }
+    #nav button.new {
+        min-width: 55px;
+        gap: 4px;
+    }
+    #home #nav button.new i {
+        font-size: 24px;
+    }
+    #home #nav b {
+        position: static;
+    }
+    #home[data-step='directory'] #directory {
+        grid-row: 4/6;
+        height: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0 10px;
+        border: none;
+    }
+    #home[data-step='directory'] #directory label {
+        height: 44px;
+        border: 0;
+    }
+    #home[data-step='directory'] .directory {
+        font-size: 14px;
+        height: 36px;
+        border-radius: 0;
+        border-bottom: 1px solid #ffffff1a;
+        padding: 0;
+        gap: 6px;
+        color: white;
+    }
+    #home[data-step='directory'] .directory small,
+    #home[data-step='directory'] #results,
+    #home[data-step='devices'] #directory {
+        display: none;
+    }
+    #home[data-step='devices'] #back-group {
+        display: flex;
+        position: sticky;
+        top: 0;
+        width: 100%;
+        justify-content: start;
+        background: var(--bg);
+        z-index: 1;
+        font-size: 15px;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+    #home #grid .info strong {
+        font-weight: 500;
+        font-size: 14px;
+    }
+    #home #grid .info small {
+        margin-left: 0;
+        color: white;
+        font-size: 14px;
+    }
+    #home #grid .actions button {
+        color: white;
+    }
+    #home #grid .actions .key {
+        color: var(--gold);
+    }
+    #home #grid .actions i {
+        font-size: 22px;
+    }
+    #home #grid .fresh-details {
+        font-size: 11px;
+    }
+    #home #grid .start-peer {
+        min-height: 42px;
+    }
+    #bottom button {
+        color: #bdbdbd;
+        font-size: 12px;
     }
 }

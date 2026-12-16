@@ -172,3 +172,36 @@ it('looks up INN via the registry for authorized web editors only', function () 
     Http::fake(['*' => Http::response(['suggestions' => [['value' => 'Example']]])]);
     $this->postJson('/web/inn-lookup', $data)->assertOk()->assertJsonPath('suggestions.0.name', 'Example')->assertDontSee('test-key');
 });
+
+it('adds only visible devices and removes only the selected book entry with current write access', function () {
+    $this->role->update(['permissions' => ['device' => 'r', 'address_book' => 'rw']]);
+    $this->actor->refresh();
+    $other = User::create(['username' => 'other', 'password' => 'test', 'is_active' => true]);
+    $private = AddressBook::personalFor($other);
+    $shared = AddressBook::create(['name' => 'Shared', 'owner_user_id' => $other->id, 'is_personal' => false]);
+    $rule = $shared->rules()->create(['subject_type' => 'user', 'subject_id' => $this->actor->id, 'permission' => 1]);
+    $hidden = Device::withoutEvents(fn () => Device::create(['rustdesk_id' => '555', 'uuid' => 'hidden', 'status' => 'active', 'user_id' => $other->id]));
+    $this->actingAs($this->actor, 'web')->getJson('/web/books')->assertOk()->assertJsonPath('books.0.writable', true)->assertJsonPath('books.1.writable', false);
+    $personal = AddressBook::personalFor($this->actor);
+    $path = '/web/books/'.$personal->id;
+    $add = $path.'/devices/'.$this->target->id;
+    $this->putJson('/web/books/'.$private->id.'/devices/'.$this->target->id)->assertNotFound();
+    $this->putJson('/web/books/'.$shared->id.'/devices/'.$this->target->id)->assertForbidden();
+    $this->putJson($path.'/devices/'.$hidden->id)->assertNotFound();
+    $this->putJson($add)->assertOk()->assertExactJson(['added' => true]);
+    $entry = $personal->entries()->sole();
+    $entry->update(['alias' => 'Custom', 'hash' => 'preserved']);
+    $this->putJson($add)->assertOk()->assertExactJson(['added' => false]);
+    expect($entry->refresh()->alias)->toBe('Custom')->and($entry->hash)->toBe('preserved');
+    $rule->update(['permission' => 2]);
+    $this->putJson('/web/books/'.$shared->id.'/devices/'.$this->target->id)->assertOk();
+    $this->deleteJson('/web/books/'.$shared->id.'/entries/'.$entry->id)->assertNotFound();
+    $rule->update(['permission' => 1]);
+    $this->deleteJson('/web/books/'.$shared->id.'/entries/'.$shared->entries()->sole()->id)->assertForbidden();
+    $this->deleteJson($path.'/entries/'.$entry->id)->assertOk()->assertExactJson(['removed' => true]);
+    expect($personal->entries()->count())->toBe(0)->and($shared->entries()->count())->toBe(1)->and($this->target->fresh())->not->toBeNull();
+    $this->role->update(['permissions' => ['device' => 'rw', 'address_book' => 'r']]);
+    $this->actor->refresh();
+    $this->putJson($add)->assertRedirect(route('overview'));
+    expect($personal->entries()->count())->toBe(0);
+});

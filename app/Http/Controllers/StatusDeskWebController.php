@@ -3,15 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\AddressBook;
+use App\Models\ConsoleAudit;
 use App\Models\Device;
+use App\Services\DeviceAddressBooks;
 use App\Services\DevicePasswordVault;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StatusDeskWebController
 {
     public function books(Request $request)
     {
         $user = $request->user();
+        if ($user->consoleAllows('address_book', 'rw')) {
+            AddressBook::personalFor($user);
+        }
         $ids = $user->userGroupIds();
         $books = AddressBook::visibleTo($user)->with('rules')->where(function ($query) use ($user) {
             $query->where('is_personal', false)->orWhere('owner_user_id', $user->id);
@@ -20,7 +26,7 @@ class StatusDeskWebController
         $books->loadCount('entries');
 
         return response()->json(['books' => $books->map(fn ($book) => [
-            'id' => $book->id, 'name' => $book->is_personal ? 'Моя адресная книга' : $book->name, 'count' => $book->entries_count,
+            'id' => $book->id, 'name' => $book->is_personal ? 'Моя адресная книга' : $book->name, 'count' => $book->entries_count, 'writable' => DeviceAddressBooks::canWrite($user, $book, $ids),
         ])]);
     }
 
@@ -33,8 +39,44 @@ class StatusDeskWebController
             ->get(['id', 'rustdesk_id', 'alias', 'hostname', 'platform']);
 
         return response()->json(['entries' => $page->take(150)->values()->map(fn ($e) => [
-            'id' => (string) $e->rustdesk_id, 'alias' => $e->alias, 'hostname' => $e->hostname, 'platform' => strtolower((string) $e->platform),
+            'entry' => $e->id, 'id' => (string) $e->rustdesk_id, 'alias' => $e->alias, 'hostname' => $e->hostname, 'platform' => strtolower((string) $e->platform),
         ]), 'after' => $page->count() > 150 ? $page[149]->id : null]);
+    }
+
+    private function writableBook(Request $request, int $id): AddressBook
+    {
+        $user = $request->user();
+        $book = AddressBook::visibleTo($user)->with('rules')->lockForUpdate()->findOrFail($id);
+        abort_if($book->is_personal && $book->owner_user_id !== $user->id, 404);
+        abort_unless(DeviceAddressBooks::canWrite($user, $book), 403);
+
+        return $book;
+    }
+
+    public function addEntry(Request $request, int $id, int $device)
+    {
+        return DB::transaction(function () use ($request, $id, $device) {
+            $book = $this->writableBook($request, $id);
+            $source = Device::visibleTo($request->user())->findOrFail($device);
+            $entry = $book->entries()->firstOrCreate(['rustdesk_id' => $source->rustdesk_id], DeviceAddressBooks::entryAttributes($source));
+            if ($entry->wasRecentlyCreated) {
+                ConsoleAudit::record('address-book.peer-add', 'Added peer '.$source->rustdesk_id.' from StatusDesk Web', 'address-book', $book->name);
+            }
+
+            return response()->json(['added' => $entry->wasRecentlyCreated]);
+        });
+    }
+
+    public function removeEntry(Request $request, int $id, int $entry)
+    {
+        return DB::transaction(function () use ($request, $id, $entry) {
+            $book = $this->writableBook($request, $id);
+            $item = $book->entries()->findOrFail($entry);
+            $item->delete();
+            ConsoleAudit::record('address-book.peer-delete', 'Removed peer '.$item->rustdesk_id.' from StatusDesk Web', 'address-book', $book->name);
+
+            return response()->json(['removed' => true]);
+        });
     }
 
     public function index(Request $request)
@@ -72,6 +114,6 @@ class StatusDeskWebController
             'key' => $rights['can_see_presence'] && (bool) $d->saved,
         ]);
 
-        return response()->json(['account' => $user->id, 'now' => now()->timestamp, 'canEdit' => $user->consoleAllows('device', 'rw'), 'canBooks' => $user->consoleAllows('address_book'), 'canReveal' => $rights['can_reveal'], 'devices' => $data, 'after' => $more ? $data->last()['row'] : null])->header('Cache-Control', 'private, no-store');
+        return response()->json(['account' => $user->id, 'now' => now()->timestamp, 'canEdit' => $user->consoleAllows('device', 'rw'), 'canBooks' => $user->consoleAllows('address_book'), 'canWriteBooks' => $user->consoleAllows('address_book', 'rw'), 'canReveal' => $rights['can_reveal'], 'devices' => $data, 'after' => $more ? $data->last()['row'] : null])->header('Cache-Control', 'private, no-store');
     }
 }

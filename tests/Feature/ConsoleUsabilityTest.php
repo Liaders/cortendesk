@@ -77,3 +77,24 @@ it('sorts registration dates in both directions and places the column after last
         ->call('sortBy', 'first_seen')->assertViewHas('devices', fn ($rows) => $rows->first()->id === $new->id)
         ->assertSeeInOrder(['sortBy(\'last_seen\')', 'sortBy(\'first_seen\')'], false);
 });
+
+it('uses the visible source owner then login, alias, session name and peer ID on the dashboard', function () {
+    $owner = User::create(['username' => 'owner-login', 'name' => 'Display Owner', 'password' => 'test', 'is_active' => true]);
+    $source = Device::withoutEvents(fn () => Device::create(['rustdesk_id' => '999888', 'uuid' => 'source1', 'status' => 'active', 'user_id' => $owner->id, 'alias' => 'Source alias']));
+    $session = AuditConnection::create(['rustdesk_id' => $this->device->rustdesk_id, 'from_peer' => '999888', 'from_name' => '111', 'action' => 'authorized']);
+    $check = fn ($label) => Livewire::test(ActiveSessions::class)->assertViewHas('operators', fn ($items) => $items[$session->id] === $label)->assertSee($label)->assertSee('999888');
+    $check('Display Owner');
+    $owner->update(['name' => '']);
+    $check('owner-login');
+    $viewer = User::create(['username' => 'limited', 'password' => 'test', 'role_id' => Role::create(['name' => 'Viewer', 'permissions' => ['audit' => 'r', 'device' => 'r']])->id]);
+    $viewer->deviceGroups()->attach($this->primary);
+    $this->actingAs($viewer);
+    $check('111')->assertDontSee('owner-login')->assertDontSee('Source alias');
+    $this->actingAs($this->admin);
+    $source->update(['user_id' => null]);
+    $check('Source alias');
+    $source->update(['alias' => null]);
+    $check('111');
+    $session->update(['from_name' => '']);
+    $check('999888');
+});

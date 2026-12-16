@@ -17,6 +17,7 @@ let section,
     canReveal = false,
     canEdit = false,
     canBooks = false,
+    canWriteBooks = false,
     offset = 0,
     toastTimer;
 const frames = new Map();
@@ -86,7 +87,7 @@ $('menu').onclick = (e) => {
 const format = (id) => id.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const lower = (s) => String(s ?? '').toLocaleLowerCase('ru');
 const fresh = (d) =>
-    d.created && d.created <= offset + Date.now() / 1000 && d.created >= offset + Date.now() / 1000 - 86400;
+    d.created && d.created <= offset + Date.now() / 1000 && d.created > offset + Date.now() / 1000 - 86400;
 let bookList = [],
     bookEntries = [],
     bookVersion = 0,
@@ -233,6 +234,7 @@ function choose(key, detail = null) {
         $('find-group').value = '';
         $('entries').scrollTop = 0;
     }
+    selectedPeer = null;
     section = key;
     group = detail;
     bookEntries = [];
@@ -252,6 +254,7 @@ function navigation() {
             .map((k) => {
                 const [label, symbol] = sections[k];
                 const btn = button(label, () => choose(k), symbol, true);
+                btn.dataset.tab = k;
                 btn.append(node('span', label));
                 if (k === section) {
                     btn.classList.add('active');
@@ -259,15 +262,106 @@ function navigation() {
                 }
                 if (k === 'fresh' && n) {
                     btn.classList.add('new');
-                    btn.append(node('b', n > 99 ? '99+' : n));
+                    btn.append(node('b', n));
                 }
                 return btn;
             }),
     );
 }
+// Match Flutter str2color: only the low 24 bits survive the final mask.
+function identityColor(value, opacity = '7f') {
+    let hash = 0;
+    for (let i = 0; i < value.length; i++) hash = (Math.imul(hash, 31) + value.charCodeAt(i)) | 0;
+    return '#' + (hash & 0xff7fff).toString(16).padStart(6, '0') + opacity;
+}
+const relativeTime = new Intl.RelativeTimeFormat('ru');
+function deviceDetails(d) {
+    const details = node('div', '', 'fresh-details');
+    const names = d.groups.map((g) => g.name);
+    const org = names.length > 1 ? 'Несколько организаций' : names[0] || d.primary;
+    const label = node('span', org || 'Без организации');
+    label.title = names.join(', ') || label.textContent;
+    if (!org) details.classList.add('unassigned');
+    const minutes = Math.floor((offset + Date.now() / 1000 - d.created) / 60);
+    const text =
+        minutes < 1
+            ? 'Только что'
+            : minutes < 60
+              ? relativeTime.format(-minutes, 'minute')
+              : relativeTime.format(-Math.floor(minutes / 60), 'hour');
+    const age = node('time', text);
+    age.dateTime = new Date(d.created * 1000).toISOString();
+    age.title = new Date(d.created * 1000).toLocaleString('ru');
+    details.append(label, icon('building-4'), age);
+    return details;
+}
+async function addToBook(d) {
+    try {
+        const books = (await webRequest('books')).books.filter((b) => b.writable);
+        if (!books.length) return notify('Нет доступных для записи адресных книг');
+        options(
+            'Добавить в адресную книгу',
+            books.map((b) => [
+                b.name,
+                async () => {
+                    try {
+                        const result = await webRequest('books/' + b.id + '/devices/' + d.row, null, 'PUT');
+                        notify(
+                            result.added
+                                ? 'Устройство добавлено в книгу «' + b.name + '»'
+                                : 'Устройство уже есть в этой книге',
+                        );
+                        if (section === 'books') loadBooks();
+                    } catch {
+                        notify('Не удалось добавить устройство в книгу');
+                    }
+                },
+                'contacts-book',
+            ]),
+        );
+    } catch {
+        notify('Не удалось загрузить адресные книги');
+    }
+}
+function removeFromBook(d, book) {
+    options('Удалить «' + d.name + '» из книги «' + book.name + '»?', [
+        [
+            'Удалить из адресной книги',
+            async () => {
+                try {
+                    await webRequest('books/' + book.id + '/entries/' + d.entry, null, 'DELETE');
+                    if (section === 'books') await loadBooks();
+                    notify('Запись удалена из адресной книги');
+                } catch {
+                    notify('Не удалось удалить запись из книги');
+                }
+            },
+            'delete-bin',
+        ],
+    ]);
+}
+let selectedPeer = null;
+function selectPeer(el) {
+    const previous = $('grid').querySelector('.selected');
+    if (previous) {
+        previous.classList.remove('selected');
+        previous.querySelector('.peer').setAttribute('aria-expanded', 'false');
+        previous.querySelector('.start-peer').hidden = true;
+    }
+    selectedPeer = el === previous ? null : el.dataset.id;
+    if (!selectedPeer) return;
+    el.classList.add('selected');
+    el.querySelector('.peer').setAttribute('aria-expanded', 'true');
+    el.querySelector('.start-peer').hidden = false;
+    el.scrollIntoView({ block: 'nearest' });
+}
 function card(d) {
     const el = node('article', '', 'card' + (d.online ? ' online' : ''));
-    const open = button('Подключиться к ' + d.name, () => launch(d));
+    el.dataset.id = d.id;
+    const selected = selectedPeer === d.id;
+    el.classList.toggle('selected', selected);
+    const open = button('Выбрать ' + d.name, () => selectPeer(el));
+    open.setAttribute('aria-expanded', String(selected));
     open.className = 'peer';
     open.replaceChildren();
     const id = node('strong', d.name || format(d.id)),
@@ -275,21 +369,18 @@ function card(d) {
     dot.title = !d.row ? 'Статус неизвестен' : d.online ? 'В сети' : 'Не в сети';
     id.prepend(dot);
     const info = node('div', '', 'info');
-    const os = node(
-        'i',
-        '',
-        'ri-' +
-            ({
-                windows: 'windows-fill',
-                macos: 'apple-fill',
-                android: 'android-fill',
-                linux: 'ubuntu-fill',
-                ios: 'apple-fill',
-            }[d.platform] || 'computer-line'),
-    );
-    os.classList.add(
-        ['linux', 'android', 'ios', 'macos', 'windows'].includes(d.platform) ? d.platform : 'other',
-    );
+    const platform = { 'mac os': 'macos', mac: 'macos' }[d.platform] || d.platform;
+    const platformName = {
+        windows: 'Windows',
+        macos: 'Mac OS',
+        linux: 'Linux',
+        android: 'Android',
+        ios: 'iOS',
+    }[platform];
+    const os = icon('computer');
+    if (platformName) os.className = 'platform ' + platform;
+    os.style.backgroundColor = identityColor(d.id + (platformName || ''));
+    os.title = platformName || 'Устройство';
     info.append(id, node('small', format(d.id)));
     open.append(os, info);
     open.title = [d.name, format(d.id), section === 'groups' && group ? group.name : d.primary]
@@ -304,6 +395,12 @@ function card(d) {
     const context = () =>
         options(d.name, [
             ['Подключиться', () => launch(d), 'computer'],
+            ...(d.entry && group?.writable
+                ? [['Удалить из адресной книги', () => removeFromBook(d, group), 'delete-bin']]
+                : []),
+            ...(d.row && canWriteBooks && !d.entry
+                ? [['Добавить в адресную книгу', () => addToBook(d), 'contacts-book']]
+                : []),
             ...(d.row && canEdit
                 ? [
                       ['Изменить псевдоним', () => editDevice(d, 'alias'), 'edit'],
@@ -350,7 +447,14 @@ function card(d) {
         e.preventDefault();
         context();
     };
-    el.append(open, actions);
+    const line = node('div', '', 'peer-line');
+    line.append(open, actions);
+    const connect = button('Подключиться', () => launch(d), 'arrow-right');
+    connect.className = 'orange start-peer';
+    connect.hidden = !selected;
+    el.append(line);
+    if (section === 'fresh') el.append(deviceDetails(d));
+    el.append(connect);
     return el;
 }
 function render(devicesOnly = false) {
@@ -383,7 +487,7 @@ function render(devicesOnly = false) {
                 }
             items = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
         }
-        if (group && section !== 'books') group = items.find((g) => g.id === group.id) ?? null;
+        if (group) group = items.find((g) => g.id === group.id) ?? null;
         const buttons = items.filter(matchGroup).map((item) => {
             const btn = button(
                 item.name,
@@ -392,14 +496,24 @@ function render(devicesOnly = false) {
                 true,
             );
             btn.className = 'directory';
+            if (section === 'people') {
+                const avatar = node('span', item.name.trim().charAt(0).toUpperCase(), 'initial');
+                avatar.style.backgroundColor = identityColor(item.name, 'a0');
+                btn.replaceChildren(avatar);
+            }
             btn.setAttribute('aria-pressed', String(group?.id === item.id));
-            btn.append(node('span', item.name), node('small', item.count));
+            btn.append(node('span', item.name));
+            if (section === 'people' && String(item.id) === account) btn.append(node('em', 'Я'));
+            btn.append(node('small', item.count));
             return btn;
         });
         if (section === 'books' && bookError) buttons.push(node('small', bookError));
         if (!buttons.length) buttons.push(node('small', loading ? 'Загрузка…' : 'Нет результатов'));
         $('entries').replaceChildren(...buttons);
     }
+    const drill = section === 'groups' || section === 'people';
+    $('home').dataset.step = drill ? (group ? 'devices' : 'directory') : '';
+    $('back-group').querySelector('span').textContent = group?.name || '';
     $('title').textContent = group?.name || sections[section][0];
     let data = [];
     if (section !== 'books' || group) {
@@ -412,6 +526,7 @@ function render(devicesOnly = false) {
                       return {
                           groups: [],
                           ...device,
+                          entry: entry.entry,
                           id: entry.id,
                           name: entry.alias || device?.name || entry.hostname || entry.id,
                           platform: device?.platform || entry.platform,
@@ -444,7 +559,9 @@ function render(devicesOnly = false) {
     $('summary').textContent = data.length
         ? data.filter((d) => d.online).length + ' в сети из ' + data.length
         : '';
-    $('grid').replaceChildren(...data.slice(0, limit).map(card));
+    const page = data.slice(0, limit);
+    if (!page.some((d) => d.id === selectedPeer)) selectedPeer = null;
+    $('grid').replaceChildren(...page.map(card));
     if (!data.length)
         $('grid').append(
             node(
@@ -487,6 +604,7 @@ async function refresh() {
             canReveal = page.canReveal;
             canEdit = page.canEdit;
             canBooks = page.canBooks;
+            canWriteBooks = page.canWriteBooks;
             offset = page.now - Date.now() / 1000;
             after = page.after;
         } while (after);
@@ -499,7 +617,7 @@ async function refresh() {
         bookVersion++;
         bookList = [];
         bookEntries = [];
-        canBooks = canEdit = false;
+        canWriteBooks = canBooks = canEdit = false;
         canReveal = false;
         $('health').textContent = 'Ошибка загрузки';
         $('health').className = '';
@@ -525,6 +643,7 @@ $('more').onclick = () => {
     render(true);
 };
 $('find-group').oninput = () => {
+    selectedPeer = null;
     if (group) bookVersion++;
     group = null;
     bookEntries = [];
@@ -544,7 +663,21 @@ for (const list of [true, false]) {
         setView(list);
     };
 }
+$('back-group').onclick = () => {
+    const scroll = $('entries').scrollTop;
+    const term = $('find-group').value;
+    choose(section);
+    $('find-group').value = term;
+    render();
+    $('entries').scrollTop = scroll;
+};
+$('clear-id').onclick = () => {
+    const input = $('connect').querySelector('input');
+    input.value = '';
+    input.focus();
+};
 $('toggle-search').onclick = () => {
+    if ($('home').dataset.step === 'directory') return $('find-group').focus();
     const open = $('home').classList.toggle('searching');
     $('toggle-search').setAttribute('aria-expanded', String(open));
     if (open) $('search').focus();
@@ -622,6 +755,7 @@ $('windows').onclick = () =>
 let choosing = false;
 async function launch(d, vault = false) {
     if (d.platform === 'ios') return notify('Это устройство не принимает подключения');
+    selectedPeer = null;
     if (frames.has(d.id)) return show(d.id);
     if (choosing) return;
     choosing = true;

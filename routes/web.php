@@ -143,6 +143,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/web/books', [StatusDeskWebController::class, 'books'])->middleware('console-can:address_book,r');
         Route::get('/web/books/{id}', [StatusDeskWebController::class, 'entries'])->whereNumber('id')->middleware('console-can:address_book,r');
         Route::prefix('web')->name('workspace.')->middleware('throttle:120,1,web-groups')->group(function () {
+            Route::put('/books/{id}/devices/{device}', [StatusDeskWebController::class, 'addEntry'])->whereNumber(['id', 'device'])->middleware('console-can:address_book,rw');
+            Route::delete('/books/{id}/entries/{entry}', [StatusDeskWebController::class, 'removeEntry'])->whereNumber(['id', 'entry'])->middleware('console-can:address_book,rw');
             Route::put('/devices/{id}/alias', [DeviceAliasController::class, 'update'])->middleware('console-can:device,rw');
             Route::post('/devices/{id}/organization', [ClientOrganizationsController::class, 'attach'])->middleware('console-can:device,rw');
             Route::post('/inn-lookup', [ClientOrganizationsController::class, 'lookup'])->middleware('throttle:30,1,dadata-web');

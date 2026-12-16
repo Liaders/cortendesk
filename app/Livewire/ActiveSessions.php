@@ -90,10 +90,26 @@ class ActiveSessions extends Component
         // scoped by the query above; a controlling peer may be any device.
         $devices = Device::query()->visibleTo($user)
             ->whereIn('rustdesk_id', $sessions->pluck('rustdesk_id')->merge($sessions->pluck('from_peer'))->unique()->all())
-            ->get(['rustdesk_id', 'alias', 'hostname'])
+            ->with(['user' => function ($q) use ($user) {
+                $q->select('id', 'name', 'username');
+                if (! $user->seesAllDevices()) {
+                    $q->whereIn('id', $user->visibleUserIds());
+                }
+            }])
+            ->get(['rustdesk_id', 'alias', 'hostname', 'user_id'])
             ->keyBy('rustdesk_id');
 
+        $operators = $sessions->mapWithKeys(function ($session) use ($devices) {
+            $device = $devices->get($session->from_peer);
+            $owner = $device?->user;
+            $name = collect([$owner?->name, $owner?->username, $device?->alias, $session->from_name])
+                ->first(fn ($value) => filled($value));
+
+            return [$session->id => $name ?? $session->from_peer];
+        });
+
         return view('livewire.active-sessions', [
+            'operators' => $operators,
             'sessions' => $sessions,
             'devices' => $devices,
             'canDisconnect' => $user->consoleAllows('device', 'rw'),

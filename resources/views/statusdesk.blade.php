@@ -22,7 +22,7 @@
 <body data-account="{{ $operator->id }}">
 <div id="startup" aria-hidden="true"></div>
 <header>
-<button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-web.png" alt="StatusDesk Web" width="140" height="43"></button>
+<button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-web.png" alt="StatusDesk Web" width="132" height="41"></button>
 <div id="tabs"></div><button id="windows" aria-label="Окна"><i class="ri-window-2-line"></i><b></b></button>
 <button id="account-menu" title="Меню профиля" aria-label="Меню профиля"><i class="ri-account-circle-line"></i></button>
 </header>
@@ -35,7 +35,8 @@
 </aside>
 <main>
 <form id="connect">
-<label><input aria-label="ID устройства" placeholder="Введите ID устройства" maxlength="100" required autocomplete="off"></label>
+<label><span>Удалённый ID</span><input aria-label="ID устройства" placeholder="Введите ID устройства" maxlength="100" required autocomplete="off"></label>
+<button type="button" id="clear-id" aria-label="Очистить ID"><i class="ri-close-line"></i></button>
 <button class="orange" aria-label="Подключиться"><span>Подключиться</span><i class="ri-arrow-right-line"></i></button>
 <button type="button" id="profile"><span class="avatar">{{ mb_strtoupper(mb_substr($operator->displayName(),0,1)) }}</span>
 <span>{{ $operator->displayName() }}<small>{{ request()->getHost() }}</small></span><i class="ri-arrow-down-s-line"></i></button>
@@ -52,7 +53,7 @@
 <label><i class="ri-search-line"></i><input type="search" id="find-group" aria-label="Поиск организаций"></label>
 <div id="entries"></div>
 </div>
-<div id="results"><div id="grid"></div><button id="more" hidden>Показать ещё</button></div>
+<div id="results"><button id="back-group"><i class="ri-arrow-left-line"></i><span></span></button><div id="grid"></div><button id="more" hidden>Показать ещё</button></div>
 </main>
 <footer><span id="health">Загрузка…</span><span id="summary"></span></footer>
 <nav id="bottom" aria-label="Приложение">

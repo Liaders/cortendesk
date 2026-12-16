@@ -1,0 +1,9 @@
+tabs.otf is a subset of Google Material Icons distributed with Flutter.
+Source: https://github.com/google/material-design-icons
+Only the glyphs required by StatusDesk Web are included.
+See materialicons_license.txt for the license shipped with this font.
+
+address_book.ttf, device_group.ttf and the Android, Windows, Linux and Mac
+platform icons come from RustDesk's flutter/assets directory (RustDesk 1.5.3).
+Source: https://github.com/rustdesk/rustdesk/tree/1.5.3/flutter/assets
+SVG view boxes and XML namespaces were added where needed for browser rendering.
