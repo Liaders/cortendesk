@@ -366,7 +366,7 @@ main {
     flex: 1;
     min-width: 0;
     display: grid;
-    grid-template-columns: 216px minmax(0, 1fr);
+    grid-template-columns: var(--directory-width, 216px) minmax(0, 1fr);
     grid-template-rows: 60px 42px minmax(0, 1fr);
     column-gap: 12px;
     margin: 12px 16px 0 12px;
@@ -617,7 +617,44 @@ h1 {
 #nav [data-tab='favorites'] i {
     font-family: remixicon !important;
 }
+.resize-panel {
+    display: none;
+}
 @media (min-width: 851px) {
+    main {
+        position: relative;
+    }
+    .resize-panel {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        cursor: col-resize;
+        touch-action: none;
+        width: 10px;
+        z-index: 2;
+        bottom: 0;
+    }
+    .resize-panel:after {
+        content: '';
+        width: 2px;
+        height: 100%;
+        border-radius: 1px;
+    }
+    .resize-panel:is(:hover, :focus-visible, .moving):after {
+        background: var(--orange);
+    }
+    #home:has(.moving) {
+        user-select: none;
+        cursor: col-resize;
+    }
+    #directory-resize {
+        top: 102px;
+        left: calc(var(--directory-width, 216px) + 1px);
+    }
+    #directory[hidden] ~ #directory-resize {
+        display: none;
+    }
+
     #brand {
         display: none;
     }

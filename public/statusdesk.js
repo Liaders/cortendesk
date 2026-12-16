@@ -150,6 +150,7 @@ const tablet = matchMedia('(max-width: 1190px)');
 function panel() {
     const collapsed = read('collapsed')[0] ?? tablet.matches;
     $('home').classList.toggle('collapsed', collapsed);
+    sizeDirectory();
     const label = collapsed ? 'Развернуть панель' : 'Свернуть панель';
     $('collapse').replaceChildren(
         icon(collapsed ? 'arrow-right-double' : 'arrow-left-double'),
@@ -159,6 +160,66 @@ function panel() {
     $('collapse').setAttribute('aria-label', label);
     $('collapse').setAttribute('aria-expanded', String(!collapsed));
 }
+function directoryResizer() {
+    const handle = $('directory-resize'),
+        widths = {},
+        min = 168,
+        initial = 216;
+    let key, max, current, drag;
+    function update() {
+        if (section !== 'groups' && section !== 'people') return;
+        const sidebar = $('home').classList.contains('collapsed') ? 68 : 218;
+        max = Math.max(initial, Math.min(560, window.innerWidth - sidebar - 320));
+        key = 'width-' + section;
+        if (!(key in widths)) {
+            const saved = read(key)[0];
+            widths[key] = Number.isFinite(saved) ? saved : initial;
+        }
+        current = Math.round(Math.max(min, Math.min(max, widths[key])));
+        $('home').style.setProperty('--directory-width', current + 'px');
+        handle.setAttribute('aria-valuenow', String(current));
+        handle.setAttribute('aria-valuemin', String(min));
+        handle.setAttribute('aria-valuemax', String(max));
+    }
+    function change(value, persist = true) {
+        widths[key] = Math.max(min, Math.min(max, value));
+        update();
+        if (persist) save(key, [current]);
+    }
+    handle.onpointerdown = (e) => {
+        if (e.button !== 0 || !e.isPrimary) return;
+        handle.setPointerCapture(e.pointerId);
+        drag = { id: e.pointerId, x: e.clientX, width: current, key };
+        handle.classList.add('moving');
+    };
+    handle.onpointermove = (e) => {
+        if (drag?.id === e.pointerId && key === drag.key) change(drag.width + e.clientX - drag.x, false);
+    };
+    handle.onlostpointercapture = (e) => {
+        if (drag?.id !== e.pointerId) return;
+        if (key === drag.key) save(key, [current]);
+        drag = null;
+        handle.classList.remove('moving');
+    };
+    handle.ondblclick = () => change(initial);
+    handle.onkeydown = (e) => {
+        const step = e.shiftKey ? 32 : 8;
+        const value = {
+            ArrowLeft: current - step,
+            ArrowRight: current + step,
+            Home: min,
+            End: max,
+            Enter: initial,
+        }[e.key];
+        if (typeof value === 'number') {
+            e.preventDefault();
+            change(value);
+        }
+    };
+    return update;
+}
+const sizeDirectory = directoryResizer();
+window.addEventListener('resize', sizeDirectory);
 tablet.addEventListener('change', panel);
 $('collapse').onclick = () => {
     save('collapsed', [!$('home').classList.contains('collapsed')]);
@@ -249,6 +310,7 @@ function choose(key, detail = null) {
     }
     selectedPeer = null;
     section = key;
+    sizeDirectory();
     group = detail;
     bookEntries = [];
     loadBooks(!detail);

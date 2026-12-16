@@ -137,3 +137,20 @@ test('legacy order and favorites survive adding an optional tab', async () => {
     expect(document.querySelectorAll('.peer')).toHaveLength(1);
     expect(el('.peer').textContent).toContain('Касса');
 });
+
+test('directory widths are independent and scoped to the current account', async () => {
+    await open();
+    const width = () => el('#directory-resize').getAttribute('aria-valuenow');
+    el('#directory-resize').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(width()).toBe('224');
+    el('[data-tab=people]').click();
+    expect(width()).toBe('216');
+    el('[data-tab=groups]').click();
+    expect(width()).toBe('224');
+    await open();
+    expect(width()).toBe('224');
+    el('#directory-resize').dispatchEvent(new Event('dblclick'));
+    expect(width()).toBe('216');
+    await open('2');
+    expect(width()).toBe('216');
+});

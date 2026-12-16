@@ -27,7 +27,7 @@
 <button id="account-menu" title="Меню профиля" aria-label="Меню профиля"><i class="ri-account-circle-line"></i></button>
 </header>
 <div id="home">
-<aside>
+<aside id="sidebar">
 <div id="side-brand"><img src="/statusdesk-web.svg" alt="StatusDesk Web"><img src="/statusdesk-icons/desktop.png" alt="StatusDesk"></div>
 <nav id="nav" aria-label="Разделы"></nav>
 <button id="customize" title="Настроить вкладки" aria-label="Настроить вкладки"><i class="ri-equalizer-line"></i><span>Настроить вкладки</span></button>
@@ -55,6 +55,7 @@
 <div id="entries"></div>
 </div>
 <div id="results"><button id="switch-book" hidden><span></span><i class="ri-arrow-down-s-line"></i></button><button id="back-group"><i class="ri-arrow-left-line"></i><span></span></button><div id="grid"></div><button id="more" hidden>Показать ещё</button></div>
+<div id="directory-resize" class="resize-panel" role="separator" aria-controls="directory" aria-label="Ширина списка" aria-orientation="vertical" tabindex="0" title="Перетащите границу или дважды щёлкните для сброса"></div>
 </main>
 <footer><span id="health">Загрузка…</span><span id="summary"></span></footer>
 <nav id="bottom" aria-label="Приложение">
