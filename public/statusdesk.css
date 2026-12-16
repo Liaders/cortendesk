@@ -23,6 +23,27 @@ body {
     flex-direction: column;
     overflow: hidden;
 }
+#startup {
+    display: none;
+}
+@media (display-mode: standalone) {
+    body {
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    }
+    #startup {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        background: var(--bg) url('/statusdesk-icons/icon-512.png') center / 144px auto no-repeat;
+        animation: dismiss-startup 0s 2s forwards;
+    }
+}
+@keyframes dismiss-startup {
+    to {
+        visibility: hidden;
+    }
+}
 [hidden] {
     display: none !important;
 }

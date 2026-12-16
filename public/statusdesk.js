@@ -780,7 +780,7 @@ verify.onsubmit = (e) => {
 };
 $('sso').onclick = () => verifyIdentity('oidc');
 show();
-refresh();
+refresh().finally(() => $('startup')?.remove());
 render();
 setInterval(() => {
     if (!document.hidden && !active && !$('menu').open && !auth.open) refresh();

@@ -34,6 +34,23 @@ it('limits the workspace and every device page to the operator', function () {
     $this->getJson('/web/choices/000123')->assertNotFound();
 });
 
+it('launches the installed StatusDesk app through the protected workspace', function () {
+    $this->actingAs($this->actor, 'web')->get('/web')->assertOk()
+        ->assertSee('rel="manifest" href="/statusdesk.webmanifest"', false)
+        ->assertSee('rel="apple-touch-icon" sizes="180x180" href="/statusdesk-icons/apple-180.png"', false);
+    $manifest = json_decode(file_get_contents(public_path('statusdesk.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
+    expect($manifest)->toMatchArray(['name' => 'StatusDesk', 'start_url' => '/web', 'scope' => '/web', 'display' => 'standalone']);
+    $icons = $manifest['icons'];
+    expect(array_column($icons, 'sizes'))->toContain('192x192', '512x512');
+    expect(array_column($icons, 'purpose'))->toContain('maskable');
+    $icons[] = ['src' => '/statusdesk-icons/apple-180.png', 'sizes' => '180x180'];
+    foreach ($icons as $icon) {
+        [$width, $height, $type] = getimagesize(public_path(ltrim($icon['src'], '/')));
+        expect($type)->toBe(IMAGETYPE_PNG);
+        expect($width.'x'.$height)->toBe($icon['sizes']);
+    }
+});
+
 function workspaceAudit($user, $session, $type = 0)
 {
     $row = new AuditConnection(['action' => 'authorized', 'from_peer' => 'web-'.$user->id, 'rustdesk_id' => '000123',

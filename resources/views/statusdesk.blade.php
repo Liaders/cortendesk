@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111216">
+<meta name="theme-color" content="#101115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="StatusDesk">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/statusdesk.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/statusdesk-icons/apple-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/statusdesk-icons/icon-192.png">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>StatusDesk Web</title>
 <link rel="stylesheet" href="/assets/vendor/remixicon/remixicon.css">
@@ -13,6 +20,7 @@
 <script defer src="{{ \App\Support\Asset::url('statusdesk.js') }}"></script>
 </head>
 <body data-account="{{ $operator->id }}">
+<div id="startup" aria-hidden="true"></div>
 <header>
 <button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-web.png" alt="StatusDesk Web" width="140" height="43"></button>
 <div id="tabs"></div><button id="windows" aria-label="Окна"><i class="ri-window-2-line"></i><b></b></button>
