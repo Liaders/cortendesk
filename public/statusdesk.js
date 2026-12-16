@@ -3,14 +3,13 @@ const $ = (id) => document.getElementById(id);
 const account = document.body.dataset.account;
 const sections = {
     books: ['Адресная книга', 'contacts-book'],
-    groups: ['Организации', 'building'],
+    groups: ['Организации', 'building-4'],
     people: ['Коллеги', 'team'],
-    fresh: ['Новые', 'notification-3'],
+    fresh: ['Новые', 'sparkling'],
     recent: ['Недавние', 'history'],
     devices: ['Доступные устройства', 'computer'],
-    extra: ['Ещё', 'more'],
 };
-let section = 'groups',
+let section,
     group = null,
     rows = [],
     limit = 48,
@@ -92,15 +91,17 @@ let bookList = [],
     bookEntries = [],
     bookVersion = 0,
     bookError = '';
-async function loadBooks() {
+async function loadBooks(refreshList = true) {
     const request = ++bookVersion;
     bookError = '';
-    if (section !== 'books' || group?.id === 'favorites' || !canBooks) return;
+    if (section !== 'books' || !canBooks) return;
     try {
-        if (!group) {
+        if (refreshList) {
             const result = await webRequest('books');
-            if (request === bookVersion) bookList = result.books;
-        } else {
+            if (request !== bookVersion) return;
+            bookList = result.books;
+        }
+        if (group && group.id !== 'favorites') {
             const selected = group.id,
                 all = [];
             let after = 0;
@@ -114,63 +115,166 @@ async function loadBooks() {
         }
     } catch {
         if (request !== bookVersion) return;
-        bookList = [];
+        if (refreshList) bookList = [];
         bookEntries = [];
         bookError = 'Не удалось загрузить адресную книгу';
     }
     if (request === bookVersion) render();
 }
+
+const keys = Object.keys(sections);
+const savedOrder = read('tab-order');
+let order =
+    savedOrder.length === keys.length && keys.every((k) => savedOrder.includes(k)) ? savedOrder : keys;
+const savedTabs = read('visible-tabs').filter((k) => keys.includes(k));
+let visible = new Set(savedTabs.length ? savedTabs : keys.slice(0, 4));
+function initialTab() {
+    return visible.has('groups') ? 'groups' : order.find((k) => visible.has(k));
+}
+section = initialTab();
+const tablet = matchMedia('(max-width: 1190px)');
+function panel() {
+    const collapsed = read('collapsed')[0] ?? tablet.matches;
+    $('home').classList.toggle('collapsed', collapsed);
+    const label = collapsed ? 'Развернуть панель' : 'Свернуть панель';
+    $('collapse').replaceChildren(
+        icon(collapsed ? 'arrow-right-double' : 'arrow-left-double'),
+        node('span', label),
+    );
+    $('collapse').title = label;
+    $('collapse').setAttribute('aria-label', label);
+    $('collapse').setAttribute('aria-expanded', String(!collapsed));
+}
+tablet.addEventListener('change', panel);
+$('collapse').onclick = () => {
+    save('collapsed', [!$('home').classList.contains('collapsed')]);
+    panel();
+};
+panel();
+function preferences() {
+    const dialog = $('preferences'),
+        list = $('order'),
+        enabled = new Set(visible);
+    const draft = [...order];
+    function move(from, to) {
+        draft.splice(to, 0, draft.splice(from, 1)[0]);
+        draw();
+    }
+    function draw() {
+        list.replaceChildren(
+            ...draft.map((k, index) => {
+                const row = node('div'),
+                    label = node('label'),
+                    box = node('input');
+                box.type = 'checkbox';
+                box.checked = enabled.has(k);
+                box.onchange = () => {
+                    if (box.checked) enabled.add(k);
+                    else enabled.delete(k);
+                    guard();
+                };
+                label.append(box, sections[k][0]);
+                const handle = node('i', '', 'ri-draggable');
+                handle.onpointerdown = (e) => {
+                    if (!e.isPrimary || e.button !== 0) return;
+                    handle.setPointerCapture(e.pointerId);
+                    const bounds = [...list.children].map((el) => el.getBoundingClientRect());
+                    let target = index;
+                    handle.onpointermove = (event) => {
+                        target = bounds.findIndex((b) => event.clientY < b.bottom);
+                        if (target < 0) target = draft.length - 1;
+                        for (const [i, el] of [...list.children].entries()) {
+                            el.classList.toggle('before', i === target && target < index);
+                            el.classList.toggle('after', i === target && target > index);
+                        }
+                    };
+                    handle.onpointerup = () => move(index, target);
+                    handle.onpointercancel = draw;
+                };
+                row.append(handle, label);
+                for (const step of [-1, 1]) {
+                    const dest = index + step;
+                    const arrow = button(
+                        (step < 0 ? 'Выше: ' : 'Ниже: ') + sections[k][0],
+                        () => {
+                            move(index, dest);
+                            list.children[dest].querySelector('input').focus();
+                        },
+                        step < 0 ? 'arrow-up-s' : 'arrow-down-s',
+                        true,
+                    );
+                    arrow.disabled = dest < 0 || dest >= draft.length;
+                    row.append(arrow);
+                }
+                return row;
+            }),
+        );
+        guard();
+    }
+    function guard() {
+        for (const box of list.querySelectorAll('input')) box.disabled = box.checked && enabled.size === 1;
+    }
+    draw();
+    dialog.returnValue = 'cancel';
+    dialog.onclose = () => {
+        if (dialog.returnValue !== 'save') return;
+        order = draft;
+        visible = enabled;
+        save('visible-tabs', [...enabled]);
+        save('tab-order', order);
+        if (!visible.has(section)) choose(initialTab());
+        else navigation();
+    };
+    dialog.showModal();
+}
+$('customize').onclick = preferences;
 function choose(key, detail = null) {
-    if (key === 'extra')
-        return options('Ещё', [
-            ['Избранное', () => choose('books', { id: 'favorites', name: 'Избранное' }), 'star'],
-            ['Настройки', () => location.assign('/account'), 'settings-3'],
-            ['Выйти', () => document.querySelector('aside form').requestSubmit(), 'logout-box'],
-        ]);
+    if (key !== section || !detail) {
+        $('find-group').value = '';
+        $('entries').scrollTop = 0;
+    }
     section = key;
     group = detail;
     bookEntries = [];
-    loadBooks();
+    loadBooks(!detail);
     limit = 48;
     $('search').value = '';
-    document.querySelector('main').scrollTop = 0;
+    $('home').classList.remove('searching');
+    $('toggle-search').setAttribute('aria-expanded', 'false');
+    $('results').scrollTop = 0;
     render();
 }
 function navigation() {
     const n = rows.filter(fresh).length;
-    for (const [bar, keys] of [
-        ['nav', Object.keys(sections).slice(0, -1)],
-        ['bottom', Object.keys(sections).slice(0, -1)],
-    ]) {
-        $(bar).replaceChildren(
-            ...keys.map((k) => {
+    $('nav').replaceChildren(
+        ...order
+            .filter((k) => visible.has(k))
+            .map((k) => {
                 const [label, symbol] = sections[k];
-                const btn = button(
-                    bar === 'bottom' ? { books: 'Книга', devices: 'Устройства' }[k] || label : label,
-                    () => choose(k),
-                    symbol,
-                );
-                if (k === section || (k === 'extra' && !keys.includes(section))) btn.classList.add('active');
+                const btn = button(label, () => choose(k), symbol, true);
+                btn.append(node('span', label));
+                if (k === section) {
+                    btn.classList.add('active');
+                    btn.setAttribute('aria-current', 'page');
+                }
                 if (k === 'fresh' && n) {
                     btn.classList.add('new');
-                    btn.append(node('b', n));
+                    btn.append(node('b', n > 99 ? '99+' : n));
                 }
                 return btn;
             }),
-        );
-    }
+    );
 }
 function card(d) {
     const el = node('article', '', 'card' + (d.online ? ' online' : ''));
     const open = button('Подключиться к ' + d.name, () => launch(d));
     open.className = 'peer';
     open.replaceChildren();
-    const id = node('strong', format(d.id)),
+    const id = node('strong', d.name || format(d.id)),
         dot = node('span', '', 'dot');
     dot.title = !d.row ? 'Статус неизвестен' : d.online ? 'В сети' : 'Не в сети';
     id.prepend(dot);
-    const info = node('div', '', 'info'),
-        name = node('span', d.name);
+    const info = node('div', '', 'info');
     const os = node(
         'i',
         '',
@@ -183,16 +287,14 @@ function card(d) {
                 ios: 'apple-fill',
             }[d.platform] || 'computer-line'),
     );
-    name.append(
-        node(
-            'small',
-            group && section === 'groups'
-                ? group.name
-                : d.primary || (d.row ? 'Без организации' : group?.name),
-        ),
+    os.classList.add(
+        ['linux', 'android', 'ios', 'macos', 'windows'].includes(d.platform) ? d.platform : 'other',
     );
-    info.append(os, name);
-    open.append(id, info);
+    info.append(id, node('small', format(d.id)));
+    open.append(os, info);
+    open.title = [d.name, format(d.id), section === 'groups' && group ? group.name : d.primary]
+        .filter(Boolean)
+        .join(' · ');
     const actions = node('div', '', 'actions');
     if (d.key) {
         const key = button('Подключиться с паролем с сервера', () => unlock(d), 'key-2', true);
@@ -205,7 +307,7 @@ function card(d) {
             ...(d.row && canEdit
                 ? [
                       ['Изменить псевдоним', () => editDevice(d, 'alias'), 'edit'],
-                      ['Назначить организацию', () => editDevice(d, 'organization'), 'building'],
+                      ['Назначить организацию', () => editDevice(d, 'organization'), 'building-4'],
                   ]
                 : []),
             ...(d.row
@@ -243,7 +345,7 @@ function card(d) {
                   ]
                 : []),
         ]);
-    actions.append(button('Действия', context, 'more', true));
+    actions.append(button('Действия', context, 'more-2', true));
     el.oncontextmenu = (e) => {
         e.preventDefault();
         context();
@@ -251,40 +353,56 @@ function card(d) {
     el.append(open, actions);
     return el;
 }
-function render() {
-    navigation();
-    const directory = ['groups', 'people', 'books'].includes(section),
-        listing = directory && !group;
+function render(devicesOnly = false) {
+    if (!devicesOnly) navigation();
+    const directory = ['groups', 'people', 'books'].includes(section);
+    $('directory').hidden = !directory;
     const entries = (d) => (section === 'people' ? (d.owner ? [d.owner] : []) : d.groups);
     const q = lower($('search').value.trim()),
         matches = (s) => lower(s).includes(q);
-    $('title').textContent = sections[section][0];
-    $('filter').replaceChildren();
-    $('search').placeholder = listing
-        ? section === 'books'
-            ? 'Поиск книг'
-            : section === 'people'
-              ? 'Поиск сотрудников'
-              : 'Название или ИНН'
-        : 'Поиск устройств';
-    if (group) $('filter').append(button(group.name, () => choose(section), 'arrow-left'));
+    const term = lower($('find-group').value.trim());
+    const matchGroup = (g) => lower(g.name).includes(term) || lower(g.inn).includes(term);
+    if (directory && !devicesOnly) {
+        const placeholder = { groups: 'Название или ИНН', people: 'Поиск сотрудников', books: 'Поиск книг' }[
+            section
+        ];
+        $('find-group').placeholder = placeholder;
+        $('find-group').setAttribute('aria-label', placeholder);
+        let items;
+        if (section === 'books') {
+            items = [
+                ...(canBooks ? bookList : []),
+                { id: 'favorites', name: 'Избранное', count: rows.filter((d) => fav.has(d.row)).length },
+            ];
+        } else {
+            const map = new Map();
+            for (const d of rows)
+                for (const entry of entries(d)) {
+                    if (!map.has(entry.id)) map.set(entry.id, { ...entry, count: 0 });
+                    map.get(entry.id).count++;
+                }
+            items = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+        }
+        if (group && section !== 'books') group = items.find((g) => g.id === group.id) ?? null;
+        const buttons = items.filter(matchGroup).map((item) => {
+            const btn = button(
+                item.name,
+                () => choose(section, group?.id === item.id ? null : item),
+                item.id === 'favorites' ? 'star' : sections[section][1],
+                true,
+            );
+            btn.className = 'directory';
+            btn.setAttribute('aria-pressed', String(group?.id === item.id));
+            btn.append(node('span', item.name), node('small', item.count));
+            return btn;
+        });
+        if (section === 'books' && bookError) buttons.push(node('small', bookError));
+        if (!buttons.length) buttons.push(node('small', loading ? 'Загрузка…' : 'Нет результатов'));
+        $('entries').replaceChildren(...buttons);
+    }
+    $('title').textContent = group?.name || sections[section][0];
     let data = [];
-    if (section === 'books' && listing) {
-        data = [
-            ...(canBooks ? bookList : []),
-            { id: 'favorites', name: 'Избранное', count: rows.filter((d) => fav.has(d.row)).length },
-        ].filter((b) => matches(b.name));
-    } else if (listing) {
-        const map = new Map();
-        for (const d of rows)
-            for (const item of entries(d)) {
-                if (!map.has(item.id)) map.set(item.id, { ...item, count: 0 });
-                map.get(item.id).count++;
-            }
-        data = [...map.values()]
-            .filter((g) => matches(g.name) || matches(g.inn))
-            .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-    } else {
+    if (section !== 'books' || group) {
         let source = rows;
         if (section === 'books' && group.id !== 'favorites') {
             const visible = new Map(rows.map((d) => [d.id, d]));
@@ -303,7 +421,9 @@ function render() {
         }
         data = source.filter(
             (d) =>
-                (!group || section === 'books' || entries(d).some((g) => g.id === group.id)) &&
+                (!directory ||
+                    section === 'books' ||
+                    entries(d).some((g) => (group ? g.id === group.id : matchGroup(g)))) &&
                 (section !== 'fresh' || fresh(d)) &&
                 (group?.id !== 'favorites' || fav.has(d.row)) &&
                 (section !== 'recent' || recent.includes(d.row)) &&
@@ -321,17 +441,23 @@ function render() {
         );
     }
     $('count').textContent = data.length;
-    $('grid').replaceChildren(
-        ...data.slice(0, limit).map((d) => {
-            if (!listing) return card(d);
-            const item = button(d.name + ' · ' + d.count, () => choose(section, d), sections[section][1]);
-            item.className = 'card directory';
-            return item;
-        }),
-    );
-    if (section === 'books' && bookError) $('filter').append(node('small', bookError));
+    $('summary').textContent = data.length
+        ? data.filter((d) => d.online).length + ' в сети из ' + data.length
+        : '';
+    $('grid').replaceChildren(...data.slice(0, limit).map(card));
     if (!data.length)
-        $('grid').append(node('small', loading ? 'Загрузка…' : q ? 'Ничего не найдено' : 'Здесь пока пусто'));
+        $('grid').append(
+            node(
+                'small',
+                loading
+                    ? 'Загрузка…'
+                    : section === 'books' && !group
+                      ? 'Выберите адресную книгу'
+                      : q || term
+                        ? 'Ничего не найдено'
+                        : 'Здесь пока пусто',
+            ),
+        );
     $('more').hidden = data.length <= limit;
 }
 async function refresh() {
@@ -387,18 +513,47 @@ async function refresh() {
 $('refresh').onclick = refresh;
 $('search').oninput = () => {
     limit = 48;
-    render();
+    $('results').scrollTop = 0;
+    if ($('search').value) {
+        $('home').classList.add('searching');
+        $('toggle-search').setAttribute('aria-expanded', 'true');
+    }
+    render(true);
 };
 $('more').onclick = () => {
     limit += 48;
+    render(true);
+};
+$('find-group').oninput = () => {
+    if (group) bookVersion++;
+    group = null;
+    bookEntries = [];
+    limit = 48;
+    $('entries').scrollTop = $('results').scrollTop = 0;
     render();
 };
-$('layout').onclick = () => {
-    const list = $('grid').classList.toggle('list');
-    $('layout').replaceChildren(node('i', '', list ? 'ri-grid-line' : 'ri-list-check'));
-    $('layout').title = list ? 'Показать карточками' : 'Показать списком';
+function setView(list) {
+    $('grid').classList.toggle('list', list);
+    $('list-view').setAttribute('aria-pressed', String(list));
+    $('grid-view').setAttribute('aria-pressed', String(!list));
+}
+setView(read('list')[0] ?? true);
+for (const list of [true, false]) {
+    $(list ? 'list-view' : 'grid-view').onclick = () => {
+        save('list', [list]);
+        setView(list);
+    };
+}
+$('toggle-search').onclick = () => {
+    const open = $('home').classList.toggle('searching');
+    $('toggle-search').setAttribute('aria-expanded', String(open));
+    if (open) $('search').focus();
+    else {
+        $('search').value = '';
+        render();
+    }
 };
-
+$('connection').onclick = () => $('connect').querySelector('input').focus();
 let active = null;
 function show(id = null) {
     $('toast').hidden = true;
@@ -418,8 +573,10 @@ function show(id = null) {
         $('tabs').append(item);
         if (!frame.hidden) frame.focus();
     }
-    $('windows').lastElementChild.textContent = frames.size;
-    $('windows').lastElementChild.hidden = !frames.size;
+    for (const id of ['windows', 'switch-session']) {
+        $(id).lastElementChild.textContent = frames.size;
+        $(id).lastElementChild.hidden = !frames.size;
+    }
     $('tabs').querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function closeSession(key) {
@@ -446,10 +603,15 @@ window.addEventListener('message', (event) => {
             return;
         }
 });
-document.querySelector('header .avatar').onclick = (e) => {
-    e.preventDefault();
-    choose('extra');
-};
+function settings() {
+    options('Настройки', [
+        ['Настроить вкладки', preferences, 'equalizer'],
+        ['Профиль', () => location.assign('/account'), 'account-circle'],
+        ['Выйти', () => document.querySelector('aside form').requestSubmit(), 'logout-box'],
+    ]);
+}
+for (const id of ['settings', 'account-menu', 'profile']) $(id).onclick = settings;
+$('switch-session').onclick = () => $('windows').click();
 $('brand').onclick = () => show();
 $('windows').onclick = () =>
     options('Окна', [

@@ -24,27 +24,49 @@
 <header>
 <button id="brand" aria-label="StatusDesk Web"><img src="/statusdesk-web.png" alt="StatusDesk Web" width="140" height="43"></button>
 <div id="tabs"></div><button id="windows" aria-label="Окна"><i class="ri-window-2-line"></i><b></b></button>
-<a class="avatar" href="/account" title="{{ $operator->displayName() }}">{{ mb_strtoupper(mb_substr($operator->displayName(),0,1)) }}</a>
+<button id="account-menu" title="Меню профиля" aria-label="Меню профиля"><i class="ri-account-circle-line"></i></button>
 </header>
 <div id="home">
 <aside>
-<a href="/account" class="user"><span class="avatar">{{ mb_strtoupper(mb_substr($operator->displayName(),0,1)) }}</span><strong>{{ $operator->displayName() }}</strong></a>
-<div class="server"><span id="health">Загрузка…</span><small>{{ request()->getHost() }}</small></div>
-<nav id="nav"></nav>
-<a href="/account"><i class="ri-settings-3-line"></i>Настройки</a>
-<form action="{{ route('logout') }}" method="post">@csrf<button><i class="ri-logout-box-line"></i>Выйти</button></form>
+<nav id="nav" aria-label="Разделы"></nav>
+<button id="customize" title="Настроить вкладки" aria-label="Настроить вкладки"><i class="ri-equalizer-line"></i><span>Настроить вкладки</span></button>
+<button id="collapse"></button>
+<form hidden action="{{ route('logout') }}" method="post">@csrf</form>
 </aside>
 <main>
-<form id="connect"><h2>Подключение к устройству</h2>
-<label><i class="ri-computer-line"></i><input aria-label="ID устройства" placeholder="Введите ID устройства" maxlength="100" required autocomplete="off"></label>
-<button class="orange" aria-label="Подключиться"><span>Подключиться</span><i class="ri-arrow-right-line"></i></button></form>
-<section><h1 id="title"></h1><span id="count"></span>
-<label><i class="ri-search-line"></i><input type="search" id="search" placeholder="Поиск устройств" aria-label="Поиск"></label>
-<button id="refresh" title="Обновить"><i class="ri-refresh-line"></i></button>
-<button id="layout" title="Изменить вид"><i class="ri-list-check"></i></button></section>
-<div id="filter"></div><div id="grid"></div><button id="more" hidden>Показать ещё</button>
-</main><nav id="bottom"></nav>
+<form id="connect">
+<label><input aria-label="ID устройства" placeholder="Введите ID устройства" maxlength="100" required autocomplete="off"></label>
+<button class="orange" aria-label="Подключиться"><span>Подключиться</span><i class="ri-arrow-right-line"></i></button>
+<button type="button" id="profile"><span class="avatar">{{ mb_strtoupper(mb_substr($operator->displayName(),0,1)) }}</span>
+<span>{{ $operator->displayName() }}<small>{{ request()->getHost() }}</small></span><i class="ri-arrow-down-s-line"></i></button>
+</form>
+<section id="tools">
+<h1 id="title"></h1><span id="count"></span>
+<button id="toggle-search" aria-label="Поиск устройств" aria-expanded="false"><i class="ri-search-line"></i></button>
+<button id="refresh" title="Обновить" aria-label="Обновить"><i class="ri-refresh-line"></i></button>
+<label id="device-search"><i class="ri-search-line"></i><input type="search" id="search" placeholder="Поиск устройств" aria-label="Поиск устройств"></label>
+<button id="list-view" title="Списком" aria-label="Списком"><i class="ri-list-check"></i></button>
+<button id="grid-view" title="Карточками" aria-label="Карточками"><i class="ri-layout-grid-line"></i></button>
+</section>
+<div id="directory">
+<label><i class="ri-search-line"></i><input type="search" id="find-group" aria-label="Поиск организаций"></label>
+<div id="entries"></div>
 </div>
+<div id="results"><div id="grid"></div><button id="more" hidden>Показать ещё</button></div>
+</main>
+<footer><span id="health">Загрузка…</span><span id="summary"></span></footer>
+<nav id="bottom" aria-label="Приложение">
+<button id="connection"><i class="ri-computer-line"></i>Подключение</button>
+<button id="switch-session"><i class="ri-window-2-line"></i>Сеансы<b hidden></b></button>
+<button id="settings"><i class="ri-settings-3-line"></i>Настройки</button>
+</nav>
+</div>
+<dialog id="preferences" aria-labelledby="pref-title">
+<h2 id="pref-title">Настроить вкладки</h2>
+<p>Отметьте нужные вкладки. Чтобы изменить порядок, перетащите строку за значок слева или используйте стрелки.</p>
+<div id="order"></div>
+<form method="dialog"><button value="cancel">Отмена</button><button class="orange" value="save">Сохранить</button></form>
+</dialog>
 <div id="sessions"></div>
 <dialog id="menu"></dialog>
 <dialog id="editor" class="sd-dialog"></dialog>
