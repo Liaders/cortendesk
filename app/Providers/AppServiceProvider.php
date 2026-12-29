@@ -90,7 +90,9 @@ class AppServiceProvider extends ServiceProvider
                 return null;
             }
 
-            $token->forceFill(['last_used_at' => now()])->saveQuietly();
+            if (! $token->recordActivity()) {
+                return null;
+            }
             $request->attributes->set('client_token', $token);
 
             return $token->user;
